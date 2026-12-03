@@ -224,6 +224,23 @@
 
   // ---------- settings ----------
   const CUT_GROUPS = [...E.categories, ...E.horizontals.filter(h => h !== 'None')];
+  const VK = ['SC', 'ST', 'OBC', 'EWS', 'UR'], CK = ['SC', 'ST', 'OBC', 'EWS', 'UR', 'OH', 'HH'];
+  function renderDepts(st) {
+    const ov = st.deptOverrides || {};
+    const inp = (id, kind, k, def) => { const v = ov[id] && ov[id][kind] && ov[id][kind][k]; return `<td><input type="number" step="0.01" min="0" data-d="${esc(id)}" data-kind="${kind}" data-k="${k}" value="${v == null ? '' : esc(v)}" placeholder="${def == null ? '' : esc(def)}" aria-label="${esc(id)} ${kind} ${k}" style="min-width:78px;min-height:38px;padding:6px"></td>`; };
+    $('depts').innerHTML = '<thead><tr><th>Department / post</th><th>Streams</th>' + VK.map(k => `<th class="num">Vac ${k}</th>`).join('') + CK.map(k => `<th class="num">Cut-off ${k}</th>`).join('') + '</tr></thead><tbody>' +
+      E.departments.map(d => `<tr><td><b>${esc(d.dept)}</b><br><small>${esc(d.post)}${d.maleOnly ? ' · male only' : ''}${d.code2025 ? ' · 2025 code ' + esc(d.code2025) : ' · new in 2026'}</small></td><td><small>${esc(d.streams.join(', '))}</small></td>` +
+        VK.map(k => inp(d.id, 'vac', k, d.vac[k])).join('') + CK.map(k => inp(d.id, 'cut', k, d.ref[k])).join('') + '</tr>').join('') + '</tbody>';
+  }
+  function readDepts() {
+    const out = {};
+    for (const i of document.querySelectorAll('#depts input[data-d]')) {
+      if (i.value === '') continue;
+      const d = out[i.dataset.d] = out[i.dataset.d] || { vac: {}, cut: {} };
+      d[i.dataset.kind][i.dataset.k] = +i.value;
+    }
+    return out;
+  }
   function renderProjection(st) {
     $('totals').innerHTML = E.branches.map(b => `<div class="f"><label for="tot-${b}">${b}: candidates in Paper II</label><input type="number" min="0" step="1" id="tot-${b}" value="${st.totals && st.totals[b] ? esc(st.totals[b]) : ''}"></div>`).join('');
     $('cutoffs').innerHTML = '<thead><tr><th>Stream</th>' + CUT_GROUPS.map(g => `<th class="num">${esc(g === 'General' ? 'UR' : g)}</th>`).join('') + '</tr></thead><tbody>' +
@@ -235,6 +252,7 @@
     $('stTitle').value = s.examTitle; $('stCorrect').value = s.marking.correct; $('stWrong').value = s.marking.wrong; $('stUploads').checked = !!s.acceptUploads;
     for (const k of E.shifts) $('ss' + k).value = (s.shiftStarts[k] || '').padStart(5, '0');
     renderProjection(s);
+    renderDepts(s);
     $('adminTitle').textContent = s.examTitle;
   }
   $('setForm').addEventListener('submit', async e => {
@@ -243,6 +261,7 @@
       examTitle: $('stTitle').value.trim() || 'SSC JE Paper 2',
       marking: { correct: +$('stCorrect').value, wrong: +$('stWrong').value },
       acceptUploads: $('stUploads').checked,
+      deptOverrides: readDepts(),
       totals: Object.fromEntries(E.branches.map(b => [b, $('tot-' + b).value])),
       cutoffs: Object.fromEntries(E.branches.map(b => [b, Object.fromEntries([...document.querySelectorAll('#cutoffs input[data-b="' + b + '"]')].filter(i => i.value !== '').map(i => [i.dataset.g, +i.value]))])),
       shiftStarts: Object.fromEntries(E.shifts.map(k => [k, $('ss' + k).value]).filter(x => x[1]))

@@ -34,6 +34,34 @@
     minQualifyingPct: { General: 30, OBC: 25, EWS: 25, SC: 20, ST: 20, OH: 20, HH: 20, VH: 20, ExS: 20 },
     shifts: [1, 2, 3],
     totalQuestions: 100,
+    /*
+     * Departments and posts open to each stream.
+     * vac:  SSC JE 2026 revised tentative vacancies (notice of 8 Oct 2026), category-wise - check against SSC's PDF.
+     * ref:  SSC JE 2025 final result: Paper-II marks of the last selected candidate per department code and
+     *       category (2025 selection used Paper I + Paper II, so these are a guide, not exact 2026 cut-offs).
+     * Admin can override vacancies and expected cut-offs in Settings.
+     */
+    departments: [
+      { id: 'BRO-C', dept: 'Border Roads Organisation (BRO)', post: 'JE (Civil)', streams: ['Civil'], maleOnly: true, code2025: 'A', vac: { SC: 39, ST: 20, OBC: 118, EWS: 9, UR: 85 }, ref: { SC: 210, ST: 209, OBC: 216, EWS: 222, UR: 216 } },
+      { id: 'BRO-EM', dept: 'Border Roads Organisation (BRO)', post: 'JE (Electrical & Mechanical)', streams: ['Electrical', 'Mechanical'], maleOnly: true, code2025: 'B', vac: { SC: 1, ST: 1, OBC: 9, EWS: 1, UR: 10 }, ref: { SC: 204.52, ST: 184.36, OBC: 192.69, EWS: 197.79, UR: 190.39 } },
+      { id: 'CPWD-C', dept: 'Central Public Works Department (CPWD)', post: 'JE (Civil)', streams: ['Civil'], code2025: 'F', vac: { SC: 51, ST: 25, OBC: 92, EWS: 34, UR: 141 }, ref: { SC: 229, ST: 234, OBC: 244, EWS: 237, UR: 246, OH: 200, HH: 151 } },
+      { id: 'CPWD-E', dept: 'Central Public Works Department (CPWD)', post: 'JE (Electrical)', streams: ['Electrical'], code2025: 'E', vac: { SC: 15, ST: 7, OBC: 27, EWS: 10, UR: 44 }, ref: { SC: 212.65, ST: 205.64, OBC: 229.81, EWS: 212.65, UR: 216.54, OH: 187.18, HH: 152.38 } },
+      { id: 'MES-C', dept: 'Military Engineer Services (MES)', post: 'JE (Civil)', streams: ['Civil'], code2025: 'N', vac: { SC: 19, ST: 32, OBC: 33, EWS: 9, UR: 61 }, ref: { SC: 227, ST: 228, OBC: 234, EWS: 237, UR: 233, OH: 206, HH: 117 } },
+      { id: 'MES-EM', dept: 'Military Engineer Services (MES)', post: 'JE (Electrical & Mechanical)', streams: ['Electrical', 'Mechanical'], code2025: 'O', vac: { SC: 16, ST: 26, OBC: 38, EWS: 11, UR: 70 }, ref: { SC: 213.37, ST: 180.88, OBC: 211.26, EWS: 159.62, UR: 214.86, OH: 165.42, HH: 102.34 } },
+      { id: 'CWC-C', dept: 'Central Water Commission (CWC)', post: 'JE (Civil)', streams: ['Civil'], code2025: 'D', vac: { SC: 4, ST: 4, OBC: 6, EWS: 3, UR: 12 }, ref: { SC: 208, ST: 211, OBC: 214, EWS: 239, UR: 231, OH: 196, HH: 157 } },
+      { id: 'CWC-M', dept: 'Central Water Commission (CWC)', post: 'JE (Mechanical)', streams: ['Mechanical'], code2025: 'C', vac: { SC: 1, ST: 0, OBC: 1, EWS: 0, UR: 1 }, ref: { SC: 198.3, ST: 187.86, OBC: 224.86, EWS: 221.6, UR: 236.37 } },
+      { id: 'BB-C', dept: 'Brahmaputra Board', post: 'JE (Civil)', streams: ['Civil'], vac: { SC: 8, ST: 5, OBC: 18, EWS: 4, UR: 21 }, ref: {} },
+      { id: 'CWPRS-C', dept: 'Central Water and Power Research Station (CWPRS)', post: 'JE (Civil)', streams: ['Civil'], code2025: 'G', vac: { SC: 1, ST: 0, OBC: 0, EWS: 0, UR: 1 }, ref: { OBC: 240, EWS: 219, UR: 244 } },
+      { id: 'CWPRS-E', dept: 'Central Water and Power Research Station (CWPRS)', post: 'JE (Electrical)', streams: ['Electrical'], code2025: 'H', vac: { SC: 1, ST: 0, OBC: 0, EWS: 0, UR: 0 }, ref: { ST: 199.97, UR: 225.45 } },
+      { id: 'CWPRS-M', dept: 'Central Water and Power Research Station (CWPRS)', post: 'JE (Mechanical)', streams: ['Mechanical'], code2025: 'I', vac: { SC: 0, ST: 0, OBC: 0, EWS: 0, UR: 1 }, ref: { SC: 195.44, UR: 230.61 } },
+      { id: 'DGQA-E', dept: 'DGQA-Naval, Ministry of Defence', post: 'JE (Electrical)', streams: ['Electrical'], code2025: 'J', vac: { SC: 0, ST: 1, OBC: 1, EWS: 0, UR: 0 }, ref: { ST: 189.17, OBC: 219.97, UR: 221.4 } },
+      { id: 'DGQA-M', dept: 'DGQA-Naval, Ministry of Defence', post: 'JE (Mechanical)', streams: ['Mechanical'], code2025: 'K', vac: { SC: 1, ST: 1, OBC: 0, EWS: 1, UR: 3 }, ref: { SC: 193.61, ST: 183.5, EWS: 202.99, UR: 207.43 } },
+      { id: 'FBP-C', dept: 'Farakka Barrage Project', post: 'JE (Civil)', streams: ['Civil'], code2025: 'L', vac: { SC: 0, ST: 0, OBC: 0, EWS: 0, UR: 2 }, ref: { SC: 230, ST: 218, OBC: 231, UR: 229 } },
+      { id: 'DGLL-C', dept: 'Directorate General of Lighthouses and Lightships', post: 'JE (Civil)', streams: ['Civil'], vac: { SC: 1, ST: 1, OBC: 0, EWS: 1, UR: 4 }, ref: {} },
+      { id: 'DGLL-E', dept: 'Directorate General of Lighthouses and Lightships', post: 'JE (Electrical)', streams: ['Electrical'], vac: { SC: 0, ST: 0, OBC: 1, EWS: 0, UR: 1 }, ref: {} },
+      { id: 'CICEF-C', dept: 'Central Institute of Coastal Engineering for Fishery', post: 'JE (Civil)', streams: ['Civil'], vac: { SC: 1, ST: 1, OBC: 1, EWS: 0, UR: 0 }, ref: {} },
+      { id: 'IMD-SA', dept: 'India Meteorological Department (IMD)', post: 'Scientific Assistant', streams: ['ECE', 'CS/IT'], vac: { SC: 76, ST: 11, OBC: 99, EWS: 45, UR: 231 }, ref: {} }
+    ],
     marking: { correct: 3, wrong: 1 } // +3 for right, -1 for wrong (SSC JE Paper 2)
   };
 
@@ -584,5 +612,70 @@
     return { group, minimum, minimumPct: pct, cutoff: cut, margin: cut == null ? null : Math.round((marks - cut) * 100) / 100, status };
   }
 
-  return { EXAM, cbexamsPages, cbexamsFirstPage, classifyColor, parseColor, projectRank, qualifying, parseResponseSheet, compactResponses, score, validateContact, isResponseUrl, normDate, shiftFromTime, branchFromText, textOf };
+  const CATKEY = { General: 'UR', EWS: 'EWS', OBC: 'OBC', SC: 'SC', ST: 'ST' };
+  const num = v => (v === '' || v == null || !isFinite(+v)) ? null : +v;
+  // Departments with admin overrides applied: { [id]: { vac:{..}, cut:{..} } }
+  function departmentsFor(branch, overrides) {
+    overrides = overrides || {};
+    return EXAM.departments.filter(d => d.streams.includes(branch)).map(d => {
+      const o = overrides[d.id] || {};
+      const vac = {}, cut = {};
+      for (const k of ['SC', 'ST', 'OBC', 'EWS', 'UR']) vac[k] = num(o.vac && o.vac[k]) ?? d.vac[k] ?? 0;
+      for (const k of ['SC', 'ST', 'OBC', 'EWS', 'UR', 'OH', 'HH', 'VH', 'ExS']) {
+        const v = num(o.cut && o.cut[k]);
+        cut[k] = v != null ? { value: v, source: 'expected' } : (d.ref[k] != null ? { value: d.ref[k], source: '2025' } : null);
+      }
+      return { ...d, vac, cut, total: Object.values(vac).reduce((a, b) => a + b, 0) };
+    });
+  }
+  /**
+   * Expected department: per department, vacancies for the student's category and a status from the expected
+   * cut-off (a reserved-category student can also take an unreserved seat, so the easier of the two counts);
+   * plus the student's projected rank compared with all vacancies open to the stream.
+   */
+  function expectDepartments(o) {
+    const cat = CATKEY[o.category] || 'UR';
+    const hor = o.horizontal && o.horizontal !== 'None' ? o.horizontal : null;
+    const rows = departmentsFor(o.branch, o.overrides).map(d => {
+      const vacCat = d.vac[cat] || 0, vacUR = d.vac.UR || 0;
+      const own = (hor && d.cut[hor]) || d.cut[cat];
+      const options = [];
+      if (own && (vacCat > 0 || (hor && d.cut[hor]))) options.push(own);
+      if (cat !== 'UR' && d.cut.UR && vacUR > 0) options.push(d.cut.UR);
+      const best = options.sort((a, b) => a.value - b.value)[0] || null;
+      let status;
+      if (!vacCat && !vacUR) status = 'no_vacancy';
+      else if (!best) status = 'no_data';
+      else if (o.marks >= best.value + 10) status = 'likely';
+      else if (o.marks >= best.value - 10) status = 'borderline';
+      else status = 'unlikely';
+      return { id: d.id, dept: d.dept, post: d.post, maleOnly: !!d.maleOnly, vacCat, vacUR, vacTotal: d.total,
+        cutoff: own ? own.value : null, cutoffSource: own ? own.source : null, urCutoff: d.cut.UR ? d.cut.UR.value : null, status,
+        margin: best ? Math.round((o.marks - best.value) * 100) / 100 : null };
+    });
+    const order = { likely: 0, borderline: 1, no_data: 2, unlikely: 3, no_vacancy: 4 };
+    rows.sort((a, b) => order[a.status] - order[b.status] || (b.margin ?? -1e9) - (a.margin ?? -1e9) || b.vacTotal - a.vacTotal);
+    // Projected rank vs all vacancies open to the stream
+    const sumCat = rows.reduce((a, r) => a + r.vacCat, 0), sumUR = rows.reduce((a, r) => a + r.vacUR, 0);
+    const summary = { category: cat, vacCategory: sumCat, vacUR: sumUR, vacTotal: rows.reduce((a, r) => a + r.vacTotal, 0) };
+    const total = o.total, k = o.ranks;
+    const range = (r, pool) => {
+      if (!r || !pool || r.of < 20) return null;
+      const n = r.of, f = (r.rank - 1) / n, se = Math.sqrt(Math.max(f * (1 - f), 1 / n) / n);
+      const c = x => Math.max(1, Math.round(x));
+      return { low: c(pool * Math.max(0, f - 1.96 * se) + 1), high: c(pool * Math.min(1, f + 1.96 * se) + 1) };
+    };
+    const vsVac = (rg, vac) => !rg ? null : rg.high <= vac ? 'within' : rg.low <= vac ? 'borderline' : 'outside';
+    if (total && k && k.overall) {
+      summary.overallRange = range(k.overall, total);
+      summary.urStatus = vsVac(summary.overallRange, sumUR);
+      if (cat !== 'UR' && k.category) {
+        summary.categoryRange = range(k.category, total * (k.category.of / Math.max(1, k.overall.of)));
+        summary.categoryStatus = vsVac(summary.categoryRange, sumCat);
+      }
+    }
+    return { rows, summary };
+  }
+
+  return { EXAM, departmentsFor, expectDepartments, cbexamsPages, cbexamsFirstPage, classifyColor, parseColor, projectRank, qualifying, parseResponseSheet, compactResponses, score, validateContact, isResponseUrl, normDate, shiftFromTime, branchFromText, textOf };
 });

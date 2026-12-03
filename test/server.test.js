@@ -203,6 +203,17 @@ async function suite(label, storeOpts) {
   assert.equal(er.projection, null);
   ok('admin totals and expected cut-offs: projected rank range and qualifying status');
 
+  // expected department in the result, and admin changes to department vacancies / cut-offs
+  assert.ok(cr.departments && cr.departments.rows.length === 9 && cr.departments.summary.vacTotal === 867);
+  assert.ok(cr.departments.summary.overallRange); // totals set for Civil
+  const cpwd = cr.departments.rows.find(x => x.id === 'CPWD-C');
+  assert.equal(cpwd.cutoff, 246); assert.equal(cpwd.cutoffSource, '2025');
+  r = await aj('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deptOverrides: { 'CPWD-C': { cut: { UR: 100 }, vac: { UR: 150, OBC: '' } }, 'NOPE': { cut: { UR: 1 } } } }) });
+  assert.deepEqual(r.body.settings.deptOverrides, { 'CPWD-C': { vac: { UR: 150 }, cut: { UR: 100 } } });
+  const cr2 = (await j('/api/result/' + cs.token)).body.departments.rows.find(x => x.id === 'CPWD-C');
+  assert.equal(cr2.cutoff, 100); assert.equal(cr2.cutoffSource, 'expected'); assert.equal(cr2.vacCat, 150);
+  ok('expected department shown in results; admin can change department vacancies and cut-offs');
+
   // ---------- SSC 2026 cbexams sheets ----------
   const { makeCbexams } = require('./make-cbexams');
   const cbUrl = n => 'https://sscexams.cbexams.com/JEPaper22026xyzchallengeDec21/ViewCandResponse.aspx?enckey=K' + n;

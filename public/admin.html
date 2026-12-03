@@ -40,6 +40,7 @@
 .pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;font-size:14px}
 .login{max-width:420px;margin:48px auto}
 td small{color:var(--mute)}
+#depts td:first-child{min-width:240px}#depts td:nth-child(2){min-width:90px}
 @media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}}
 @media(max-width:600px){.br{grid-template-columns:6em minmax(0,1fr) 4.5em}}
 </style>
@@ -152,7 +153,10 @@ td small{color:var(--mute)}
           <div class="filters" id="totals"></div>
           <p class="fine" style="margin-top:14px">Expected cut-off (out of 300) for "Likely qualifying". Blank cells fall back to SSC's minimum qualifying marks (UR 30%, OBC/EWS 25%, others 20%).</p>
           <div class="scroll"><table id="cutoffs"></table></div>
-<h3 class="sec" style="margin-top:22px">Shift start times</h3>
+<h3 class="sec" style="margin-top:22px">Departments: vacancies and expected cut-offs</h3>
+          <p class="fine">Used for "Expected department" on each student's result. Grey numbers are the defaults: 2026 revised tentative vacancies and, for cut-offs, the Paper II marks of the last candidate selected in 2025. Type a number to replace a default; clear it to go back to the default.</p>
+          <div class="scroll"><table id="depts"></table></div>
+          <h3 class="sec" style="margin-top:22px">Shift start times</h3>
           <p class="fine">Used to read the shift from the exam time on each response sheet.</p>
           <div class="filters">
             <div class="f"><label for="ss1">Shift 1</label><input type="time" id="ss1"></div>

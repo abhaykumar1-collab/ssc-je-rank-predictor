@@ -134,4 +134,26 @@ t('streams: ECE and CS/IT detected, Physics and Telecom recognised as not covere
   assert.equal(E.branchFromText('General Engineering (Electrical)'), 'Electrical');
 });
 
+t('expected department: vacancies, cut-offs (own category or UR), statuses and overrides', () => {
+  const sum = E.EXAM.departments.reduce((a, d) => a + Object.values(d.vac).reduce((x, y) => x + y, 0), 0);
+  assert.equal(sum, 1699 - 69); // 2026 total minus JE (Telecom), which needs the Telecommunication paper
+  assert.equal(E.departmentsFor('Civil').reduce((a, d) => a + d.total, 0), 867);
+  assert.equal(E.departmentsFor('ECE').map(d => d.id).join(), 'IMD-SA');
+  const civ = E.expectDepartments({ branch: 'Civil', category: 'OBC', horizontal: 'None', marks: 236 });
+  const by = id => civ.rows.find(r => r.id === id);
+  assert.equal(by('CWC-C').status, 'likely');      // OBC 214 -> 236 is 22 above
+  assert.equal(by('CPWD-C').status, 'borderline'); // OBC 244 -> 8 below
+  assert.equal(by('FBP-C').status, 'borderline');  // no OBC seat; UR 229 counts
+  assert.equal(by('BB-C').status, 'no_data');      // new department, no 2025 data
+  assert.ok(by('BRO-C').maleOnly);
+  assert.equal(civ.summary.vacCategory, 268); assert.equal(civ.summary.vacUR, 327);
+  const low = E.expectDepartments({ branch: 'Civil', category: 'General', horizontal: 'None', marks: 150 });
+  assert.ok(low.rows.every(r => ['unlikely', 'no_data', 'no_vacancy'].includes(r.status)));
+  const ov = E.expectDepartments({ branch: 'Civil', category: 'OBC', horizontal: 'None', marks: 236, overrides: { 'CPWD-C': { cut: { OBC: 220 }, vac: { OBC: 100 } } } });
+  const c = ov.rows.find(r => r.id === 'CPWD-C');
+  assert.equal(c.status, 'likely'); assert.equal(c.cutoffSource, 'expected'); assert.equal(c.vacCat, 100);
+  const pr = E.expectDepartments({ branch: 'Civil', category: 'OBC', horizontal: 'None', marks: 236, total: 11593, ranks: { overall: { rank: 20, of: 2000 }, category: { rank: 8, of: 800 } } });
+  assert.equal(pr.summary.categoryStatus, 'within'); assert.equal(pr.summary.urStatus, 'within');
+});
+
 console.log(n + ' engine tests passed');

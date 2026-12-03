@@ -131,6 +131,31 @@
       <span class="p">Better than ${fmt(pct)}% of students who checked</span>
       <div class="meter" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
   }
+  const DSTATUS = { likely: 'Likely', borderline: 'Borderline', unlikely: 'Unlikely', no_data: 'No past data', no_vacancy: 'No vacancy for your category' };
+  const DCLASS = { likely: 'likely', borderline: 'borderline', unlikely: 'below_cutoff', no_data: '', no_vacancy: '' };
+  const VSTATUS = { within: 'within the vacancies', borderline: 'around the last vacancies', outside: 'beyond the vacancies' };
+  function departmentsHtml(e, dp) {
+    if (!dp || !dp.rows || !dp.rows.length) return '';
+    const sm = dp.summary, catName = catLabel(e.category);
+    const ownCat = sm.category === 'UR' ? 'UR' : sm.category;
+    const lines = [`Vacancies open to ${esc(brLabel(e.branch))} in 2026: <b>${fmt(sm.vacTotal)}</b> (${esc(ownCat)}: ${fmt(sm.vacCategory)}${sm.category !== 'UR' ? ', UR: ' + fmt(sm.vacUR) : ''}).`];
+    if (sm.categoryRange) lines.push(`Your projected ${esc(catName)} rank, ~${fmt(sm.categoryRange.low)}–${fmt(sm.categoryRange.high)}, is <b>${esc(VSTATUS[sm.categoryStatus])}</b> for ${esc(catName)} (${fmt(sm.vacCategory)}).`);
+    if (sm.overallRange) lines.push(`Your projected overall rank, ~${fmt(sm.overallRange.low)}–${fmt(sm.overallRange.high)}, is <b>${esc(VSTATUS[sm.urStatus])}</b> for UR seats (${fmt(sm.vacUR)}).`);
+    if (!sm.overallRange) lines.push('A comparison of your projected rank with these vacancies appears once enough students have checked.');
+    const likely = dp.rows.filter(r => r.status === 'likely').map(r => r.dept.replace(/^.*\((\w+)\)$/, '$1') + ' ' + r.post.replace(/^JE \((.*)\)$/, '$1'));
+    const rows = dp.rows.map(r => `<tr><td><b>${esc(r.dept)}</b>${r.maleOnly ? '<br><small class="fine">Male candidates only</small>' : ''}</td><td>${esc(r.post)}</td>
+      <td class="num">${fmt(r.vacCat)}${ownCat !== 'UR' ? ' <small>/ ' + fmt(r.vacUR) + ' UR</small>' : ''}</td>
+      <td class="num">${r.cutoff == null ? '–' : fmt(r.cutoff) + ' <small>' + (r.cutoffSource === '2025' ? '(2025)' : '(expected)') + '</small>'}</td>
+      <td><span class="status small ${DCLASS[r.status]}">${esc(DSTATUS[r.status])}</span></td></tr>`).join('');
+    return `<div class="sec"><h2>Expected department <em>${esc(brLabel(e.branch))} · ${esc(catName)}</em></h2>
+      ${likely.length ? `<p class="dep-top">Most likely: <b>${esc(likely.slice(0, 3).join(', '))}</b></p>` : ''}
+      <div class="note" style="margin:0 0 12px">${lines.join('<br>')}</div>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Department</th><th>Post</th><th class="num">Vacancies (${esc(ownCat)})</th><th class="num">Cut-off (${esc(e.horizontal && e.horizontal !== 'None' ? e.horizontal : ownCat)})</th><th>Chance</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+      <p class="fine">Chance compares your marks with each department's cut-off for your category (a reserved-category candidate can also get an unreserved seat, so the easier of the two is used): Likely = 10+ marks above, Borderline = within 10. "(2025)" cut-offs are the Paper II marks of the last candidate selected in 2025, when selection used Paper I + Paper II, so treat them as a guide. Your final department also depends on the preference order you submit to SSC. Vacancies: SSC JE 2026 revised tentative vacancies.</p>
+    </div>`;
+  }
   function avgCell(label, r, mine) {
     if (!r || r.average == null) return '';
     const d = Math.round((mine - r.average) * 100) / 100;
@@ -184,6 +209,8 @@
             <div><span>SSC minimum qualifying marks</span><b>${fmt(q.minimum)}</b><em>${q.minimumPct}% of ${fmt(p.maxMarks)}</em></div>
           </div>
         </div>
+
+        ${departmentsHtml(e, r.departments)}
 
         <div class="sec"><h2>Rank among students who checked <em>updates live</em></h2>
           <div class="ranks${nRanks === 4 ? ' four' : ''}">

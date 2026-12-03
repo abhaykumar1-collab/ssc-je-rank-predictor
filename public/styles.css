@@ -196,3 +196,9 @@ footer{margin-top:0}
 @media(max-width:900px){.ranks.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.hero-in{grid-template-columns:1fr}.sample{transform:none;max-width:420px}.how{grid-template-columns:1fr}.cut{grid-template-columns:1fr 1fr}.info div{padding:8px 10px}.merit{grid-template-columns:1fr}}
 @media(max-width:600px){.nav{display:none}.ranks.four{grid-template-columns:1fr}.cut{grid-template-columns:1fr}}
+
+.status.small{padding:4px 10px;font-size:13px;background:var(--soft);color:var(--ink)}
+.status.small.likely{background:color-mix(in srgb,var(--good) 14%,var(--bg));color:var(--good)}
+.status.small.borderline{background:color-mix(in srgb,var(--warn) 16%,var(--bg));color:var(--warn)}
+.status.small.below_cutoff{background:color-mix(in srgb,var(--bad) 12%,var(--bg));color:var(--bad)}
+.dep-top{margin:0 0 10px;font-size:17px}

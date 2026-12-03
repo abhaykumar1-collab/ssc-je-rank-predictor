@@ -107,6 +107,7 @@
       ranks,
       projection: { total: 11593, low: 420, high: 680, point: 550, sample: 820 },
       qualifying: E.qualifying(marks, max, category, horizontal, cut),
+      departments: E.expectDepartments({ branch, category, horizontal, marks, ranks, total: 11593, overrides: settings.deptOverrides }),
       updatedAt: Date.now()
     };
   }
@@ -195,7 +196,7 @@
         cutoffs[br] = {};
         for (const [g, x] of Object.entries((b.cutoffs || {})[br] || {})) if (x !== '' && x != null && isFinite(+x)) cutoffs[br][g] = +x;
       }
-      const next = { ...settings, examTitle: b.examTitle, totals, cutoffs, shiftStarts: b.shiftStarts, marking: { correct: +b.marking.correct, wrong: Math.abs(+b.marking.wrong) } };
+      const next = { ...settings, deptOverrides: b.deptOverrides || settings.deptOverrides || {}, examTitle: b.examTitle, totals, cutoffs, shiftStarts: b.shiftStarts, marking: { correct: +b.marking.correct, wrong: Math.abs(+b.marking.wrong) } };
       await db.doc('config/settings').set(next);
       const changed = next.marking.correct !== settings.marking.correct || next.marking.wrong !== settings.marking.wrong;
       return { ok: true, rescored: changed ? await rescoreAll(next, overrides) : 0, settings: next };
