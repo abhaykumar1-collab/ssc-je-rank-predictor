@@ -85,4 +85,53 @@ t('helpers: contact, url, dates, shift', () => {
   assert.equal(E.shiftFromTime('4:00 PM - 6:00 PM', starts), 3);
 });
 
+const { makeCbexams, VARIANTS } = require('./make-cbexams');
+
+t('cbexams (SSC 2026) sheets: 5 markup variants x 5 streams x 4 answer patterns score exactly', () => {
+  for (const v of Object.keys(VARIANTS)) for (const br of E.EXAM.branches) for (const seed of [1, 2, 3, 4]) {
+    const f = makeCbexams({ seed: seed * 31 + br.length * 7 + v.length, variant: v, branch: br, pAttempt: 0.3 + seed * 0.15, pRight: 0.4 + seed * 0.1, date: '22 Dec 2026', time: '12:30 PM (Shift-2)' });
+    const p = E.parseResponseSheet(f.html);
+    assert.equal(p.format, 'cbexams'); assert.deepEqual(p.warnings, [], v + ' ' + br);
+    assert.equal(p.header.branch, br); assert.equal(p.header.examDateISO, '2026-12-22'); assert.equal(E.shiftFromTime(p.header.examTime), 2);
+    assert.equal(p.header.roll, '426145009999'); assert.equal(p.header.name, 'TEST CANDIDATE');
+    p.questions.forEach((q, i) => { assert.equal(q.chosen || null, f.answers[i].chosen); assert.deepEqual(q.correct, [f.answers[i].correct]); });
+    const s = E.score(E.compactResponses(p), p.sections.map(x => x.label), {}).total;
+    assert.equal(s.marks, f.expected.marks); assert.equal(s.attempted, f.expected.attempted); assert.equal(s.total, 100);
+  }
+});
+
+t('cbexams: Paper 1 sheet, unsupported stream and unreadable colours are flagged', () => {
+  const p1 = E.parseResponseSheet(makeCbexams({ paper1: true, branch: 'CS/IT' }).html);
+  assert.ok(p1.warnings.includes('PAPER1')); assert.equal(p1.questions.length, 200);
+  assert.equal(E.parseResponseSheet(makeCbexams({ branch: 'Physics' }).html).header.branch, 'Physics');
+  const plain = makeCbexams({ variant: 'externalCss' }).html.replace(/<div class="legend">[\s\S]*?<\/div>/, '');
+  assert.ok(E.parseResponseSheet(plain).warnings.includes('NO_MARKS'));
+});
+
+t('cbexams: part pages, first page and question keys', () => {
+  const html = makeCbexams({ paper1: true }).html;
+  assert.deepEqual(E.cbexamsPages('https://sscexams.cbexams.com/JE/ViewCandResponse.aspx?enckey=TESTKEY', html), [
+    'https://sscexams.cbexams.com/JE/ViewCandResponse2.aspx?EncKey=TESTKEY', 'https://sscexams.cbexams.com/JE/ViewCandResponse3.aspx?EncKey=TESTKEY']);
+  assert.deepEqual(E.cbexamsPages('https://sscexams.cbexams.com/JE/ViewCandResponse.aspx?enckey=K', makeCbexams({}).html), []);
+  assert.equal(E.cbexamsFirstPage('https://sscexams.cbexams.com/JE/ViewCandResponse3.aspx?EncKey=AbC'), 'https://sscexams.cbexams.com/JE/ViewCandResponse.aspx?enckey=AbC');
+  assert.ok(E.isResponseUrl('https://sscexams.cbexams.com/JEPaper12026x/ViewCandResponse.aspx?enckey=QiviBrDegaweutg'));
+  const q = E.parseResponseSheet(makeCbexams({ branch: 'CS/IT', date: '21 Dec 2026', time: '05:00 PM (Shift-3)' }).html).questions[44];
+  assert.equal(q.qid, 'cbx|CSIT|2026-12-21|3|45');
+  // answer-key correction by option number
+  const f = makeCbexams({ seed: 3, pAttempt: 1, pRight: 1 });
+  const p = E.parseResponseSheet(f.html); const c = E.compactResponses(p); const labels = p.sections.map(x => x.label);
+  const q1 = p.questions[0];
+  const other = '#' + (q1.correct[0] % 4 + 1);
+  assert.equal(E.score(c, labels, { [q1.qid]: { type: 'key', optionIds: [other] } }).total.marks, 300 - 4);
+  assert.equal(E.score(c, labels, { [q1.qid]: { type: 'drop' } }).total.marks, 297);
+});
+
+t('streams: ECE and CS/IT detected, Physics and Telecom recognised as not covered', () => {
+  assert.equal(E.branchFromText('General Engineering (Electronics and Telecommunication Engineering)'), 'ECE');
+  assert.equal(E.branchFromText('General Engineering (Computer Science and Information Technology)'), 'CS/IT');
+  assert.equal(E.branchFromText('Part-G: Telecommunication'), 'Telecom');
+  assert.equal(E.branchFromText('Physics'), 'Physics');
+  assert.equal(E.branchFromText('General Engineering (Electrical)'), 'Electrical');
+});
+
 console.log(n + ' engine tests passed');

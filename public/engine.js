@@ -1,8 +1,10 @@
 /*
  * SSC JE Paper 2 Rank Predictor - shared engine (Node + browser).
- * Reads an SSC (digialm) response sheet HTML page, extracts every question,
- * matches the candidate's chosen option against the answer key marked on the
- * sheet (class "rightAns"), applies admin answer-key overrides and scores it.
+ * Reads an SSC response sheet page in either of SSC's formats:
+ *   - sscexams.cbexams.com (2026): options marked by colour - green = correct option selected,
+ *     red = wrong option selected, yellow = correct option, grey = not answered
+ *   - ssc.digialm.com (earlier years): correct option has class "rightAns", "Chosen Option : n"
+ * extracts every question, applies admin answer-key corrections and scores it.
  * No dependencies; pure string processing so the same code runs on the server
  * and inside the browser.
  */
@@ -14,11 +16,15 @@
 
   const EXAM = {
     name: 'SSC JE Paper 2',
-    branches: ['Civil', 'Electrical', 'Mechanical'],
+    branches: ['Civil', 'Electrical', 'Mechanical', 'ECE', 'CS/IT'],
+    branchLabels: { Civil: 'Civil', Electrical: 'Electrical', Mechanical: 'Mechanical', ECE: 'ECE (Electronics & Telecom)', 'CS/IT': 'CS/IT (Computer Science & IT)' },
+    branchCodes: { Civil: 'CIV', Electrical: 'EE', Mechanical: 'ME', ECE: 'ECE', 'CS/IT': 'CSIT' },
     branchSubjects: {
       Civil: 'General Engineering (Civil & Structural)',
       Electrical: 'General Engineering (Electrical)',
-      Mechanical: 'General Engineering (Mechanical)'
+      Mechanical: 'General Engineering (Mechanical)',
+      ECE: 'General Engineering (Electronics and Telecommunication Engineering)',
+      'CS/IT': 'General Engineering (Computer Science and Information Technology)'
     },
     categories: ['General', 'EWS', 'OBC', 'SC', 'ST'],
     categoryLabels: { General: 'UR (General)', EWS: 'EWS', OBC: 'OBC', SC: 'SC', ST: 'ST' },
@@ -66,11 +72,17 @@
     return html.slice(open);
   }
 
+  // Stream from the sheet's subject / exam level text. 'Physics' and 'Telecom' are SSC streams
+  // this predictor does not cover; they are returned so the caller can say so.
   function branchFromText(t) {
     if (!t) return null;
+    if (/computer\s*science|information\s*technology|\bCS\s*\/\s*IT\b/i.test(t)) return 'CS/IT';
+    if (/electronics/i.test(t)) return 'ECE';
     if (/civil/i.test(t)) return 'Civil';
     if (/electrical/i.test(t)) return 'Electrical';
     if (/mechanical/i.test(t)) return 'Mechanical';
+    if (/telecommunication|telecom/i.test(t)) return 'Telecom';
+    if (/physics/i.test(t)) return 'Physics';
     return null;
   }
 
@@ -97,8 +109,10 @@
     if (ap === 'am' && h === 12) h = 0;
     return h * 60 + +m[2];
   }
-  // Pick the configured shift whose start time is nearest to the sheet's exam time.
+  // Shift written on the sheet ("05:00 PM (Shift-3)"), else the configured shift whose start time is nearest.
   function shiftFromTime(examTime, shiftStarts) {
+    const w = String(examTime || '').match(/shift\s*[-:]?\s*(\d)/i);
+    if (w) return +w[1];
     const t = startMinutes(examTime);
     if (t == null || !shiftStarts) return null;
     let best = null, bestD = Infinity;
@@ -178,10 +192,9 @@
   }
 
   /**
-   * parseResponseSheet(html) -> { header, sections:[{label}], questions:[...], warnings:[] }
+   * Format used by ssc.digialm.com (earlier years).
    */
-  function parseResponseSheet(html) {
-    html = String(html || '');
+  function parseDigialm(html) {
     const warnings = [];
     // Locate section labels and question panels in document order.
     const marks = [];
@@ -234,7 +247,260 @@
     else if (noKey) warnings.push('PARTIAL_ANSWER_KEY');
     header.branch = branchFromText(header.subject) || branchFromText(sections.map(s => s.label).join(' '));
     header.examDateISO = normDate(header.examDate);
-    return { header, sections, questions: uniq, warnings };
+    return { format: 'digialm', header, sections, questions: uniq, warnings };
+  }
+
+  // ---------- sscexams.cbexams.com format (SSC 2026) ----------
+  const NAMED = {
+    green: [0, 128, 0], darkgreen: [0, 100, 0], lime: [0, 255, 0], limegreen: [50, 205, 50], forestgreen: [34, 139, 34],
+    seagreen: [46, 139, 87], mediumseagreen: [60, 179, 113], lightgreen: [144, 238, 144], olivedrab: [107, 142, 35],
+    red: [255, 0, 0], darkred: [139, 0, 0], crimson: [220, 20, 60], firebrick: [178, 34, 34], orangered: [255, 69, 0], tomato: [255, 99, 71],
+    yellow: [255, 255, 0], gold: [255, 215, 0], khaki: [240, 230, 140], lightyellow: [255, 255, 224],
+    gray: [128, 128, 128], grey: [128, 128, 128], darkgray: [169, 169, 169], darkgrey: [169, 169, 169], silver: [192, 192, 192],
+    lightgray: [211, 211, 211], lightgrey: [211, 211, 211], dimgray: [105, 105, 105], dimgrey: [105, 105, 105]
+  };
+  function parseColor(v) {
+    if (!v) return null;
+    v = String(v).trim().toLowerCase().replace(/!important/, '').trim();
+    let m;
+    if ((m = v.match(/^#([0-9a-f]{3})\b/))) return m[1].split('').map(c => parseInt(c + c, 16));
+    if ((m = v.match(/^#([0-9a-f]{6})\b/))) return [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16));
+    if ((m = v.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/))) return [+m[1], +m[2], +m[3]];
+    m = v.match(/^[a-z]+/);
+    return m && NAMED[m[0]] ? NAMED[m[0]] : null;
+  }
+  // Colour of an option's marker box -> 'green' | 'red' | 'yellow' | 'grey' | null
+  function classifyColor(rgb) {
+    if (!rgb) return null;
+    const [r, g, b] = rgb, hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+    if (r >= 170 && g >= 170 && b <= 150 && Math.abs(r - g) <= 70) return 'yellow';
+    if (g >= 90 && g >= r + 40 && g >= b + 30) return 'green';
+    if (r >= 140 && r >= g + 70 && r >= b + 60) return 'red';
+    if (hi - lo <= 25 && hi >= 80 && hi <= 215) return 'grey';
+    return null;
+  }
+  function attr(tag, name) {
+    const m = tag.match(new RegExp('\\b' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i'));
+    return m ? (m[1] ?? m[2] ?? m[3]) : null;
+  }
+  function bgFromDecls(decls) {
+    if (!decls) return null;
+    const m = decls.match(/background(?:-color)?\s*:\s*([^;]+)/i);
+    if (!m) return null;
+    const tokens = m[1].trim().match(/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)|[a-z]+/gi) || [];
+    for (const t of tokens) { const c = parseColor(t); if (c) return c; }
+    return null;
+  }
+  // Class name -> background colour, from the page's own <style> blocks
+  function cssColorMap(html) {
+    const map = {};
+    const styleRe = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+    let s;
+    while ((s = styleRe.exec(html))) {
+      const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
+      let r;
+      while ((r = ruleRe.exec(s[1]))) {
+        const c = bgFromDecls(r[2]);
+        if (!c) continue;
+        for (const sel of r[1].split(',')) {
+          const cls = sel.trim().match(/\.([\w-]+)\s*$/);
+          if (cls) map[cls[1].toLowerCase()] = c;
+        }
+      }
+    }
+    return map;
+  }
+  const LEGEND = [['green', /correct\s*option\s*selected/i], ['red', /wrong\s*option\s*selected/i], ['yellow', /^\s*correct\s*option\s*$/i], ['grey', /not\s*answered/i]];
+  // The page's legend ("Correct Option selected", ...) is styled the same way as the option boxes:
+  // learn which class means which mark from it.
+  function learnLegend(html, cssMap) {
+    const byClass = {};
+    const elRe = /<([a-z0-9]+)\b([^>]*)>([^<]{3,40})</gi;
+    let m;
+    while ((m = elRe.exec(html))) {
+      const text = m[3].replace(/&nbsp;/g, ' ');
+      const hit = LEGEND.find(([, re]) => re.test(text));
+      if (!hit) continue;
+      for (const c of (attr(m[2], 'class') || '').split(/\s+/)) if (c) byClass[c.toLowerCase()] = hit[0];
+    }
+    return byClass;
+  }
+  // Mark on one option's box, looking at the box's own tag and anything inside it.
+  function markOf(cellHtml, ctx) {
+    const tagRe = /<([a-z0-9]+)\b([^>]*)>/gi;
+    let m;
+    while ((m = tagRe.exec(cellHtml))) {
+      const attrs = m[2];
+      for (const c of (attr(attrs, 'class') || '').split(/\s+/)) {
+        const k = c.toLowerCase();
+        if (k && ctx.legend[k]) return ctx.legend[k];
+        if (k && ctx.css[k]) { const v = classifyColor(ctx.css[k]); if (v) return v; }
+      }
+      const v = classifyColor(bgFromDecls(attr(attrs, 'style'))) || classifyColor(parseColor(attr(attrs, 'bgcolor')));
+      if (v) return v;
+      const src = attr(attrs, 'src') || '';
+      if (/wrong|cross|incorrect/i.test(src)) return 'red';
+      if (/right|tick|correct/i.test(src)) return 'green';
+    }
+    return null;
+  }
+  // First table cell of a row (outer tag + inner html)
+  function firstCell(rowHtml) {
+    const m = rowHtml.match(/<t[dh]\b[^>]*>/i);
+    if (!m) return null;
+    const start = rowHtml.indexOf(m[0]);
+    const end = rowHtml.search(/<\/t[dh]\s*>/i);
+    return rowHtml.slice(start, end > start ? end : undefined);
+  }
+  function balancedLabel(text) {
+    // "PART-C (General Engineering (Computer Science ...)) Hindi ..." -> "PART-C (General Engineering (...))"
+    const open = text.indexOf('(');
+    if (open < 0) return text.slice(0, 60).trim();
+    let depth = 0;
+    for (let i = open; i < text.length; i++) {
+      if (text[i] === '(') depth++;
+      else if (text[i] === ')' && --depth === 0) return text.slice(0, i + 1).trim();
+    }
+    return text.slice(0, 120).trim();
+  }
+
+  function parseCbexams(html) {
+    const warnings = [];
+    const ctx = { css: cssColorMap(html) };
+    ctx.legend = learnLegend(html, ctx.css);
+    const qPos = [];
+    const qRe = /Q\.\s*No\.?\s*:?/gi;
+    let m;
+    while ((m = qRe.exec(html))) {
+      const no = textOf(html.slice(m.index, m.index + 300)).match(/Q\.\s*No\.?\s*:?\s*(\d+)/i);
+      if (no) qPos.push({ pos: m.index, no: +no[1] });
+    }
+    const headHtml = html.slice(0, qPos.length ? qPos[0].pos : html.length);
+    const ht = textOf(headHtml);
+    const header = {};
+    const grab = re => { const x = ht.match(re); return x ? x[1].trim() : null; };
+    header.roll = grab(/Roll\s*(?:No\.?|Number)\s*:?\s*([0-9A-Z]{6,})/i);
+    header.name = grab(/Candidate\s*Name\s*:?\s*(.+?)\s*(?:Exam\s*Level|Test\s*Date)/i);
+    header.examDate = grab(/Test\s*Date\s*:?\s*(.+?)\s*(?:Test\s*Time|Centre)/i);
+    header.examTime = grab(/Test\s*Time(?:\s*and\s*Shift)?\s*:?\s*(.+?)\s*(?:Centre\s*Name|Correct\s*Option|Save|$)/i);
+    header.venue = grab(/Centre\s*Name\s*:?\s*(.+?)\s*(?:Correct\s*Option|Wrong\s*Option|Save\s*\/|Undertaking|$)/i);
+    // Exam level is a drop-down: take the selected option
+    const sel = headHtml.match(/Exam\s*Level[\s\S]{0,600}?<select[\s\S]*?<\/select>/i);
+    if (sel) {
+      const opt = sel[0].match(/<option[^>]*selected[^>]*>([\s\S]*?)<\/option>/i) || sel[0].match(/<option[^>]*>([\s\S]*?)<\/option>/i);
+      if (opt) header.subject = textOf(opt[1]);
+    }
+    if (!header.subject) header.subject = grab(/Exam\s*Level\s*:?\s*(.+?)\s*Test\s*Date/i);
+
+    // Part headings, e.g. "PART-A (General Intelligence and Reasoning)"
+    const parts = [];
+    const pRe = /PART\s*-\s*([A-G])\s*\(/gi;
+    while ((m = pRe.exec(html))) parts.push({ pos: m.index, label: balancedLabel(textOf(html.slice(m.index, m.index + 600))) });
+    const sections = [], secIndex = new Map();
+    const sectionFor = pos => {
+      let label = null;
+      for (const p of parts) if (p.pos < pos) label = p.label;
+      label = label || header.subject || 'General Engineering';
+      if (!secIndex.has(label)) { secIndex.set(label, sections.length); sections.push({ label }); }
+      return secIndex.get(label);
+    };
+    header.branch = branchFromText(header.subject) || branchFromText(parts.map(p => p.label).join(' '));
+    header.examDateISO = normDate(header.examDate);
+    const shiftNo = shiftFromTime(header.examTime, null);
+    const code = (header.branch && EXAM.branchCodes[header.branch]) || 'NA';
+
+    const questions = [], seen = new Set();
+    let marked = 0;
+    for (let i = 0; i < qPos.length; i++) {
+      const start = qPos[i].pos;
+      let end = i + 1 < qPos.length ? qPos[i + 1].pos : html.length;
+      const tail = html.slice(start + 10, end).search(/Hindi\s*version|Click\s*Here\s*to\s*Challenge|already\s*challenged|PART\s*-\s*[A-G]\s*\(/i);
+      if (tail >= 0) end = start + 10 + tail;
+      const block = html.slice(start, end);
+      // option rows: every table row after the question's own row
+      // complete rows only (the block ends where the next question's card begins)
+      const rows = block.split(/<tr\b/i).slice(1)
+        .filter(r => /<\/t[dh]\s*>/i.test(r) && !/Q\.\s*No/i.test(textOf(r.slice(0, 400))) && !/Hindi\s*version|Challenge/i.test(textOf(r)));
+      let marks = rows.map(r => { const c = firstCell('<tr' + r); return c ? markOf(c, ctx) : null; });
+      if (marks.length > 4) marks = marks.slice(-4);
+      let chosen = null, correct = [];
+      marks.forEach((mk, k) => {
+        if (mk === 'green' || mk === 'red') chosen = k + 1;
+        if (mk === 'green' || mk === 'yellow' || mk === 'grey') correct.push(k + 1);
+      });
+      // Layout without table rows: decide right / wrong from the marks alone
+      if (!marks.length) {
+        const all = [];
+        const tRe = /<[a-z0-9]+\b[^>]*>/gi; let t;
+        while ((t = tRe.exec(block))) { const mk = markOf(t[0], ctx); if (mk) all.push(mk); }
+        if (all.includes('green')) { chosen = 9; correct = [9]; }
+        else if (all.includes('red')) { chosen = 9; correct = all.some(x => x === 'yellow') ? [8] : []; }
+        else if (all.some(x => x === 'yellow' || x === 'grey')) correct = [8];
+        marks = all;
+      }
+      if (marks.some(Boolean)) marked++;
+      const no = qPos[i].no;
+      const sec = sectionFor(start);
+      const key = no + '|' + sec;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const qid = ['cbx', code, header.examDateISO || 'NA', shiftNo || 0, no].join('|');
+      questions.push({ no, qid, optIds: [], chosen, correct, section: sec, status: chosen ? 'Answered' : 'Not Answered' });
+    }
+    if (!questions.length) warnings.push('NO_QUESTIONS');
+    else if (!marked) warnings.push('NO_MARKS');
+    else {
+      const noKey = questions.filter(q => !q.correct.length).length;
+      if (noKey === questions.length) warnings.push('NO_ANSWER_KEY');
+      else if (noKey) warnings.push('PARTIAL_ANSWER_KEY');
+    }
+    return { format: 'cbexams', header, sections, questions, warnings };
+  }
+
+  function isCbexamsHtml(html) {
+    return /Q\.\s*No\.?\s*:/i.test(html) && /(Correct\s*Option\s*selected|Click\s*Here\s*to\s*Challenge|CANDIDATE\s*RESPONSE\s*SHEET|cbexams)/i.test(html) &&
+      !/class\s*=\s*["'][^"']*\b(question-pnl|questionPnlTbl)\b/i.test(html);
+  }
+
+  /**
+   * parseResponseSheet(html) -> { format, header, sections:[{label}], questions:[...], warnings:[] }
+   * warnings: NO_QUESTIONS, NO_MARKS (cbexams page but answer colours unreadable), NO_ANSWER_KEY,
+   *           PARTIAL_ANSWER_KEY, PAPER1 (sheet is SSC JE Paper 1, not Paper 2)
+   */
+  function parseResponseSheet(html) {
+    html = String(html || '');
+    const out = isCbexamsHtml(html) ? parseCbexams(html) : parseDigialm(html);
+    if (out.sections.some(s => /General\s*Intelligence|General\s*Awareness/i.test(s.label)) || out.questions.length > 150) out.warnings.push('PAPER1');
+    return out;
+  }
+
+  // For cbexams links: the first page of a sheet and its other part pages (ViewCandResponse2.aspx, ...)
+  function cbexamsPages(url, html) {
+    let u;
+    try { u = new URL(url); } catch (e) { return []; }
+    if (!/(^|\.)cbexams\.com$/i.test(u.hostname)) return [];
+    const key = u.searchParams.get('enckey') || u.searchParams.get('EncKey') || '';
+    const dir = u.pathname.replace(/[^/]*$/, '');
+    const pages = new Set();
+    const linkRe = /ViewCandResponse(\d*)\.aspx(?:\?[^"'\s<>)]*)?/gi;
+    let m;
+    while ((m = linkRe.exec(String(html || '')))) {
+      try { pages.add(new URL(m[0].replace(/&amp;/g, '&'), u.origin + dir).toString()); } catch (e) { /* ignore */ }
+    }
+    const nParts = (String(html || '').match(/Click\s*Here\s*for\s*PART\s*-\s*[A-G]/gi) || []).length;
+    for (let n = 2; n <= nParts; n++) pages.add(u.origin + dir + 'ViewCandResponse' + n + '.aspx?EncKey=' + encodeURIComponent(key));
+    const self = u.toString();
+    return [...pages].filter(p => p !== self && !/ViewCandResponse(1)?\.aspx/i.test(new URL(p).pathname.split('/').pop()) && new URL(p).searchParams.toString());
+  }
+  // Normalise a pasted cbexams link (any part page) to its first page
+  function cbexamsFirstPage(url) {
+    try {
+      const u = new URL(url);
+      if (!/(^|\.)cbexams\.com$/i.test(u.hostname)) return url;
+      const key = u.searchParams.get('enckey') || u.searchParams.get('EncKey');
+      if (!key) return url;
+      return u.origin + u.pathname.replace(/ViewCandResponse\d*\.aspx$/i, 'ViewCandResponse.aspx') + '?enckey=' + encodeURIComponent(key);
+    } catch (e) { return url; }
   }
 
   // Compact form stored per submission so the sheet can be re-scored when the key changes.
@@ -288,7 +554,7 @@
   function isResponseUrl(u) {
     try {
       const x = new URL(String(u).trim());
-      return /^https?:$/.test(x.protocol) && /(^|\.)digialm\.com$/i.test(x.hostname);
+      return /^https?:$/.test(x.protocol) && /(^|\.)(digialm|cbexams)\.com$/i.test(x.hostname);
     } catch (e) { return false; }
   }
 
@@ -318,5 +584,5 @@
     return { group, minimum, minimumPct: pct, cutoff: cut, margin: cut == null ? null : Math.round((marks - cut) * 100) / 100, status };
   }
 
-  return { EXAM, projectRank, qualifying, parseResponseSheet, compactResponses, score, validateContact, isResponseUrl, normDate, shiftFromTime, branchFromText, textOf };
+  return { EXAM, cbexamsPages, cbexamsFirstPage, classifyColor, parseColor, projectRank, qualifying, parseResponseSheet, compactResponses, score, validateContact, isResponseUrl, normDate, shiftFromTime, branchFromText, textOf };
 });

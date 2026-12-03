@@ -4,7 +4,7 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fmt = n => n == null ? '–' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
   const CAT_COL = { General: '#0b5d63', EWS: '#8a9a1f', OBC: '#c2410c', SC: '#6d4bc1', ST: '#b07d0a' };
-  const BR_COL = { Civil: '#0b5d63', Electrical: '#c2410c', Mechanical: '#6d4bc1' };
+  const BR_COL = { Civil: '#0b5d63', Electrical: '#c2410c', Mechanical: '#6d4bc1', ECE: '#b07d0a', 'CS/IT': '#2f6fb3' };
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const fmtDate = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] : (iso || '–'); };
   const fmtTs = ms => { const d = new Date(ms); return d.getDate() + ' ' + MONTHS[d.getMonth()] + ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -28,13 +28,14 @@
     settings: () => call('api/admin/settings'),
     saveSettings: s => call('api/admin/settings', json('PUT', s)),
     saveOverride: o => call('api/admin/overrides', json('PUT', o)),
-    deleteOverride: qid => call('api/admin/overrides/' + qid, { method: 'DELETE' }),
+    deleteOverride: qid => call('api/admin/overrides/' + encodeURIComponent(qid), { method: 'DELETE' }),
     questions: q => call('api/admin/questions?' + new URLSearchParams(q))
   };
 
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); }
   function opt(sel, v, label) { const o = document.createElement('option'); o.value = v; o.textContent = label ?? v; sel.append(o); }
-  for (const b of E.branches) { opt($('ovBranch'), b); opt($('sBranch'), b); opt($('qBranch'), b); }
+  const brL = b => (E.branchLabels && E.branchLabels[b]) || b;
+  for (const b of E.branches) { opt($('ovBranch'), b, brL(b)); opt($('sBranch'), b, brL(b)); opt($('qBranch'), b, brL(b)); }
   for (const c of E.categories) opt($('sCat'), c, E.categoryLabels[c]);
   for (const h of E.horizontals) opt($('sHor'), h, E.horizontalLabels[h]);
   const HOR_COL = { None: '#9aa5a8', OH: '#0b5d63', HH: '#c2410c', VH: '#6d4bc1', ExS: '#b07d0a' };
@@ -163,10 +164,13 @@
 
   // ---------- answer key ----------
   const TYPE_LABEL = { key: 'Correct option changed', bonus: 'Bonus to all', drop: 'Dropped' };
+  // New SSC sheets (cbexams) have no Question IDs: questions are keyed by stream | date | shift | Q.No
+  const qName = qid => { const p = String(qid).split('|'); return p[0] === 'cbx' ? `${p[1]} · ${p[2] === 'NA' ? 'date ?' : fmtDate(p[2])} · Shift ${p[3]} · Q${p[4]}` : String(qid); };
+  const optName = id => /^#\d+$/.test(id) ? 'Option ' + id.slice(1) : id;
   function renderOverrides(ov) {
     const rows = Object.entries(ov || {}).sort((a, b) => b[1].updatedAt - a[1].updatedAt);
     table('ovList', ['Question ID', 'Action', 'Correct Option ID(s)', 'Note', 'Updated', ''],
-      rows.map(([qid, o]) => [esc(qid), esc(TYPE_LABEL[o.type]), esc(o.optionIds.join(', ') || '–'), esc(o.note || ''), '<small>' + esc(fmtTs(o.updatedAt)) + '</small>',
+      rows.map(([qid, o]) => [esc(qName(qid)), esc(TYPE_LABEL[o.type]), esc(o.optionIds.map(optName).join(', ') || '–'), esc(o.note || ''), '<small>' + esc(fmtTs(o.updatedAt)) + '</small>',
         `<div class="row-actions"><button type="button" data-unov="${esc(qid)}">Remove</button></div>`]));
     if (!rows.length) $('ovList').querySelector('td').textContent = 'No corrections yet. Marks follow the key on each response sheet.';
   }
@@ -184,13 +188,14 @@
   function renderQuestions() {
     const list = [...qData];
     if ($('qSort').value === 'low') list.sort((a, b) => (a.rightPct ?? 101) - (b.rightPct ?? 101));
-    table('qs', ['Exam', 'Q. no.', 'Question ID', 'Attempts', 'Right %', 'Key on sheet (Option ID)', 'Most chosen', 'Status', ''],
+    table('qs', ['Exam', 'Q. no.', 'Question', 'Attempts', 'Right %', 'Key on sheet', 'Most chosen', 'Status', ''],
       list.map(x => {
         const low = x.rightPct != null && x.rightPct < 25 && x.attempts >= 5;
         const status = x.override ? `<span class="pill ok">${esc(TYPE_LABEL[x.override.type])}</span>` : (low ? '<span class="pill warn">Check key</span>' : '');
-        return [esc(fmtDate(x.date)) + ' · S' + esc(x.shift), esc(x.no), esc(x.qid), fmt(x.attempts), x.rightPct == null ? '–' : fmt(x.rightPct) + '%', esc(x.sheetKey.replace(/\|/g, ', ') || '–'),
-          x.mostChosen ? esc(x.mostChosen) + ' <small>(' + fmt(x.mostChosenPct) + '%)</small>' : '–', status,
-          `<div class="row-actions">${x.mostChosen && !x.mostChosen.startsWith('#') ? `<button type="button" data-fill="${esc(x.qid)}" data-ids="${esc(x.mostChosen)}">Use most chosen</button>` : ''}<button type="button" data-fill="${esc(x.qid)}" data-type="bonus">Bonus</button><button type="button" data-fill="${esc(x.qid)}" data-type="drop">Drop</button></div>`];
+        const cbx = String(x.qid).startsWith('cbx|');
+        return [esc(fmtDate(x.date)) + ' · S' + esc(x.shift), esc(x.no), cbx ? '<small>' + esc(qName(x.qid)) + '</small>' : esc(x.qid), fmt(x.attempts), x.rightPct == null ? '–' : fmt(x.rightPct) + '%', esc(x.sheetKey.split('|').map(optName).join(', ') || '–'),
+          x.mostChosen ? esc(optName(x.mostChosen)) + ' <small>(' + fmt(x.mostChosenPct) + '%)</small>' : '–', status,
+          `<div class="row-actions">${x.mostChosen && (cbx ? /^#[1-9]$/.test(x.mostChosen) : !x.mostChosen.startsWith('#')) ? `<button type="button" data-fill="${esc(x.qid)}" data-ids="${esc(cbx ? x.mostChosen.slice(1) : x.mostChosen)}">Use most chosen</button>` : ''}<button type="button" data-fill="${esc(x.qid)}" data-type="bonus">Bonus</button><button type="button" data-fill="${esc(x.qid)}" data-type="drop">Drop</button></div>`];
       }), [1, 3, 4]);
   }
   $('qs').addEventListener('click', e => {
@@ -227,7 +232,7 @@
   async function loadSettings() {
     let d; try { d = await API.settings(); } catch (e) { toast(e.message); return; }
     const s = d.settings;
-    $('stTitle').value = s.examTitle; $('stCorrect').value = s.marking.correct; $('stWrong').value = s.marking.wrong;
+    $('stTitle').value = s.examTitle; $('stCorrect').value = s.marking.correct; $('stWrong').value = s.marking.wrong; $('stUploads').checked = !!s.acceptUploads;
     for (const k of E.shifts) $('ss' + k).value = (s.shiftStarts[k] || '').padStart(5, '0');
     renderProjection(s);
     $('adminTitle').textContent = s.examTitle;
@@ -237,6 +242,7 @@
     const body = {
       examTitle: $('stTitle').value.trim() || 'SSC JE Paper 2',
       marking: { correct: +$('stCorrect').value, wrong: +$('stWrong').value },
+      acceptUploads: $('stUploads').checked,
       totals: Object.fromEntries(E.branches.map(b => [b, $('tot-' + b).value])),
       cutoffs: Object.fromEntries(E.branches.map(b => [b, Object.fromEntries([...document.querySelectorAll('#cutoffs input[data-b="' + b + '"]')].filter(i => i.value !== '').map(i => [i.dataset.g, +i.value]))])),
       shiftStarts: Object.fromEntries(E.shifts.map(k => [k, $('ss' + k).value]).filter(x => x[1]))

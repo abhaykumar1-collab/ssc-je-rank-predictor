@@ -47,10 +47,20 @@
             <div class="f full" id="urlBox">
               <label for="url">Answer Key URL <span class="req">*</span></label>
               <div class="inrow">
-                <input type="url" id="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://ssc.digialm.com/…">
+                <input type="url" id="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://sscexams.cbexams.com/…">
                 <button type="button" id="paste">Paste</button>
               </div>
               <span class="hint">Open your response sheet on the SSC candidate portal and copy the page URL.</span>
+            </div>
+            <div class="f full hide" id="fileBox">
+              <button type="button" class="linkbtn" id="showFile">Link not opening? Upload the saved response sheet page instead</button>
+              <div id="fileWrap" class="hide">
+                <label for="file">Saved response sheet (.html) <span class="req">*</span></label>
+                <div class="drop" id="drop">
+                  <input type="file" id="file" accept=".html,.htm,text/html">
+                  <div class="hint" id="fileHint">Open your response sheet, press Ctrl+S and choose "Webpage, HTML only" (on phone: Share → Download page), then choose that file here.</div>
+                </div>
+              </div>
             </div>
             <div class="f">
               <label for="contact">Phone <span class="req">*</span></label>
@@ -85,7 +95,7 @@
       <p class="lede">No sign-up. No waiting. Three steps.</p>
       <ol class="how">
         <li><b>01</b><h3>Open your response sheet</h3><p>Log in to the SSC candidate portal from the Paper II answer key notice and open your official response sheet.</p></li>
-        <li><b>02</b><h3>Copy the URL</h3><p>Copy the full page address from your browser. It starts with ssc.digialm.com.</p></li>
+        <li><b>02</b><h3>Copy the URL</h3><p>Copy the full page address from your browser. It starts with sscexams.cbexams.com.</p></li>
         <li><b>03</b><h3>See your rank</h3><p>We read all 100 questions, apply the +3 / −1 marking scheme and show your rank and cut-off status.</p></li>
       </ol>
     </div>
@@ -99,7 +109,7 @@
         <details><summary>How is my rank predicted?</summary><p>Your marks are compared with every student of your stream who has checked here, which gives your overall, category, shift and horizontal reservation ranks. The predicted merit rank range scales your position to the total number of Paper II candidates in your stream. Ranks update as more students check, so open your result link again later.</p></details>
         <details><summary>What does "Likely qualifying" mean?</summary><p>Your marks are compared with the expected cut-off for your category and stream. Until an expected cut-off is published, they are compared with SSC's minimum qualifying marks: 30% for UR, 25% for OBC and EWS, and 20% for all other categories.</p></details>
         <details><summary>Are Paper I marks counted?</summary><p>No. For SSC JE 2026, Paper I is qualifying only and the final merit list is made on Paper II marks, so the prediction uses Paper II alone.</p></details>
-        <details><summary>Which streams are supported?</summary><p>Civil, Electrical and Mechanical. Your stream, exam date and shift are read from your response sheet automatically.</p></details>
+        <details><summary>Which streams are supported?</summary><p>Civil, Electrical, Mechanical, ECE (Electronics &amp; Telecommunication) and CS/IT (Computer Science &amp; Information Technology). Your stream, exam date and shift are read from your response sheet automatically.</p></details>
         <details><summary>What happens to my data?</summary><p>Your response sheet link is read only to calculate your marks. Your marks, category and stream are used, without your name, to calculate other students' ranks.</p></details>
       </div>
     </div>

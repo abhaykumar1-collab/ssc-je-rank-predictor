@@ -109,13 +109,13 @@ td small{color:var(--mute)}
     </section>
 
     <section id="key" class="hide" role="tabpanel">
-      <p style="margin-top:0;max-width:75ch">Marks use the answer key printed on each student's response sheet. When SSC's final key differs, or a question is cancelled, add a correction here by Question ID. Every stored result is re-scored at once and ranks update.</p>
+      <p style="margin-top:0;max-width:75ch">Marks use the answer key marked on each student's response sheet. When SSC's final key differs, or a question is cancelled, add a correction here. On SSC's new sheets every student in the same shift sees the same question and option order, so a question is identified by stream, date, shift and question number, and the correct option by its number (1–4). Every stored result is re-scored at once and ranks update.</p>
       <div class="card" style="box-shadow:none">
         <h3>Add or change a correction</h3>
         <form id="ovForm" class="filters" style="margin:12px 0 0" novalidate>
-          <div class="f"><label for="oQid">Question ID</label><input type="text" id="oQid" inputmode="numeric"></div>
+          <div class="f" style="flex:1.6"><label for="oQid">Question (use the buttons in the list below)</label><input type="text" id="oQid"></div>
           <div class="f" style="flex:1.6"><label for="oType">Action</label><select id="oType"><option value="key">Set correct Option ID(s)</option><option value="bonus">Bonus: marks to everyone</option><option value="drop">Drop: no marks to anyone</option></select></div>
-          <div class="f" style="flex:2"><label for="oIds">Correct Option ID(s), comma separated</label><input type="text" id="oIds" inputmode="numeric"></div>
+          <div class="f" style="flex:2"><label for="oIds">Correct option number(s) 1–4, comma separated</label><input type="text" id="oIds" inputmode="numeric"></div>
           <div class="f" style="flex:2"><label for="oNote">Note (optional)</label><input type="text" id="oNote" maxlength="200"></div>
           <button class="btn small" type="submit">Save &amp; re-score</button>
         </form>
@@ -144,6 +144,7 @@ td small{color:var(--mute)}
             <div class="f"><label for="stCorrect">Marks for correct</label><input type="number" id="stCorrect" step="0.25"></div>
             <div class="f"><label for="stWrong">Marks deducted for wrong</label><input type="number" id="stWrong" step="0.25" min="0"></div>
           </div>
+          <label style="display:flex;gap:8px;align-items:flex-start;min-height:44px;font-weight:500"><input type="checkbox" id="stUploads" style="margin-top:4px"> <span>Backup: let students upload the saved response sheet page. Keep this off; switch it on only if answer key links cannot be opened by the server.</span></label>
         </div>
         <div class="card sec" style="box-shadow:none">
           <h3>Predicted merit rank and cut-offs</h3>

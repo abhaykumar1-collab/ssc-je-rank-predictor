@@ -27,7 +27,8 @@
     visit: () => call('api/visit', { method: 'POST' })
   };
 
-  let cfg = null;
+  let cfg = null, fileHtml = null, useFile = false;
+  const brLabel = b => (cfg && cfg.branchLabels && cfg.branchLabels[b]) || (RankEngine.EXAM.branchLabels || {})[b] || b;
   const catLabel = c => (cfg && cfg.categoryLabels && cfg.categoryLabels[c]) || c;
   const horLabel = h => (cfg && cfg.horizontalLabels && cfg.horizontalLabels[h]) || h;
 
@@ -39,12 +40,29 @@
     $('examTag').textContent = cfg.examTitle || 'SSC JE Paper 2';
     $('liveTag').textContent = (cfg.examTitle || 'SSC JE Paper 2');
     for (const c of cfg.categories) opt($('category'), c, catLabel(c));
-    for (const b of cfg.branches) opt($('branch'), b, b);
+    for (const b of cfg.branches) opt($('branch'), b, brLabel(b));
     for (const h of cfg.horizontals) opt($('horizontal'), h, horLabel(h));
     const keep = { category: cfg.categories, branch: cfg.branches, horizontal: cfg.horizontals };
     for (const k of Object.keys(keep)) { const v = store(k); if (v && keep[k].includes(v)) $(k).value = v; }
 
     if (DEMO) { $('paste').classList.add('hide'); $('url').style.borderRadius = '10px'; }
+    // Backup: upload the saved response sheet page (shown only when the admin switches it on)
+    if (cfg.acceptUploads && !DEMO) {
+      $('fileBox').classList.remove('hide');
+      $('showFile').addEventListener('click', () => {
+        useFile = $('fileWrap').classList.toggle('hide') === false;
+        $('showFile').textContent = useFile ? 'Use the answer key URL instead' : 'Link not opening? Upload the saved response sheet page instead';
+      });
+      $('file').addEventListener('change', () => {
+        const f = $('file').files[0]; fileHtml = null; $('drop').classList.remove('has');
+        if (!f) return;
+        if (f.size > 4 * 1024 * 1024) { showErr('That file is too large. Save the page as "Webpage, HTML only" and try again.'); return; }
+        const rd = new FileReader();
+        rd.onload = () => { fileHtml = String(rd.result); $('drop').classList.add('has'); $('fileHint').textContent = 'Selected: ' + f.name; $('file').removeAttribute('aria-invalid'); };
+        rd.onerror = () => showErr('Could not read that file. Please choose it again.');
+        rd.readAsText(f);
+      });
+    }
     $('paste').addEventListener('click', async () => {
       try { const t = await navigator.clipboard.readText(); if (t) { $('url').value = t.trim(); $('url').removeAttribute('aria-invalid'); } }
       catch (e) { $('url').focus(); toast('Press Ctrl+V (or long-press → Paste) to paste your link'); }
@@ -72,7 +90,8 @@
       branch: $('branch').value, horizontal: $('horizontal').value || 'None', consent: $('consent').checked
     };
     const bad = [];
-    if (!RankEngine.isResponseUrl(body.url)) bad.push($('url'));
+    if (useFile) { if (!fileHtml) bad.push($('file')); }
+    else if (!RankEngine.isResponseUrl(body.url)) bad.push($('url'));
     if (!RankEngine.validateContact(body.contact)) bad.push($('contact'));
     if (!body.category) bad.push($('category'));
     if (!body.consent) bad.push($('consent'));
@@ -80,11 +99,13 @@
     if (bad.length) {
       bad[0].focus();
       const first = bad[0].id;
-      showErr(first === 'url' ? 'Please paste your answer key URL (it starts with https://ssc.digialm.com).' :
+      showErr(first === 'url' ? 'Please paste your answer key URL (it starts with https://sscexams.cbexams.com).' :
+        first === 'file' ? 'Please choose your saved response sheet file.' :
         first === 'contact' ? 'Please enter a valid 10-digit phone number.' :
         first === 'category' ? 'Please select your category.' : 'Please tick the consent box to continue.');
       return;
     }
+    if (useFile) body.html = fileHtml;
     store('category', body.category); store('branch', body.branch); store('horizontal', body.horizontal);
     busy(true);
     try {
@@ -127,7 +148,7 @@
     const hasH = e.horizontal && e.horizontal !== 'None';
     const secRows = p.sections.map(s => `<tr><td>${esc(s.label)}</td><td class="num">${s.total}</td><td class="num">${s.attempted}</td><td class="num">${s.unattempted}</td><td class="num good">${s.right}</td><td class="num bad">${s.wrong}</td><td class="num"><b>${fmt(s.marks)}</b></td></tr>`).join('');
     const meritValue = pr ? `${fmt(pr.low)} – ${fmt(pr.high)} <small>of ~${fmt(pr.total)}</small>` : `${fmt(k.overall.rank)} <small>/ ${fmt(k.overall.of)}</small>`;
-    const meritNote = pr ? `Projected from ${fmt(pr.sample)} ${esc(e.branch)} students who have checked so far.` : `Rank among ${fmt(k.overall.of)} ${esc(e.branch)} student${k.overall.of === 1 ? '' : 's'} who have checked so far. A rank range among all candidates appears once enough students have checked.`;
+    const meritNote = pr ? `Projected from ${fmt(pr.sample)} ${esc(brLabel(e.branch))} students who have checked so far.` : `Rank among ${fmt(k.overall.of)} ${esc(brLabel(e.branch))} student${k.overall.of === 1 ? '' : 's'} who have checked so far. A rank range among all candidates appears once enough students have checked.`;
     const cutGroup = hasH ? horLabel(e.horizontal) : catLabel(e.category);
     const nRanks = 2 + (k.shift ? 1 : 0) + (k.horizontal ? 1 : 0);
 
@@ -147,16 +168,16 @@
         </div>
         <dl class="info">
           <div><dt>Category</dt><dd>${esc(catLabel(e.category))}</dd></div>
-          <div><dt>Stream</dt><dd>${esc(e.branch)}</dd></div>
+          <div><dt>Stream</dt><dd>${esc(brLabel(e.branch))}</dd></div>
           <div><dt>Horizontal Reservation</dt><dd>${esc(horLabel(e.horizontal || 'None'))}</dd></div>
         </dl>
 
         <div class="merit">
-          <div><span class="t">Predicted merit rank (${esc(e.branch)})</span><div class="v">${meritValue}</div><div class="n">${meritNote}</div></div>
+          <div><span class="t">Predicted merit rank (${esc(brLabel(e.branch))})</span><div class="v">${meritValue}</div><div class="n">${meritNote}</div></div>
           <span class="status ${esc(q.status)}">${esc(STATUS[q.status] || '')}</span>
         </div>
 
-        <div class="sec"><h2>Cut-off status <em>${esc(e.branch)} · ${esc(cutGroup)}</em></h2>
+        <div class="sec"><h2>Cut-off status <em>${esc(brLabel(e.branch))} · ${esc(cutGroup)}</em></h2>
           <div class="cut">
             <div><span>Your marks</span><b>${fmt(t.marks)}</b></div>
             <div><span>Expected cut-off (${esc(cutGroup)})</span><b>${q.cutoff == null ? '–' : fmt(q.cutoff)}</b>${q.cutoff == null ? '<em>Not announced yet</em>' : `<em class="${q.margin >= 0 ? 'good' : 'bad'}">${q.margin >= 0 ? fmt(q.margin) + ' above' : fmt(-q.margin) + ' below'}</em>`}</div>
@@ -166,13 +187,13 @@
 
         <div class="sec"><h2>Rank among students who checked <em>updates live</em></h2>
           <div class="ranks${nRanks === 4 ? ' four' : ''}">
-            ${rankCard('Overall rank (' + e.branch + ')', k.overall, true)}
+            ${rankCard('Overall rank (' + brLabel(e.branch) + ')', k.overall, true)}
             ${rankCard('Category rank (' + catLabel(e.category) + ')', k.category)}
             ${k.shift ? rankCard('Shift rank (' + fmtDate(e.examDate) + ', Shift ' + e.shift + ')', k.shift) : ''}
             ${k.horizontal ? rankCard(horLabel(e.horizontal) + ' rank', k.horizontal) : ''}
           </div>
           <div class="avg">
-            ${avgCell('All ' + e.branch + ' students', k.overall, t.marks)}
+            ${avgCell('All ' + brLabel(e.branch) + ' students', k.overall, t.marks)}
             ${avgCell(catLabel(e.category) + ' students', k.category, t.marks)}
             ${avgCell('Your shift', k.shift, t.marks)}
           </div>
@@ -190,7 +211,7 @@
         <div class="sec"><h2>Examination details</h2>
           <dl class="facts">
             <div><dt>Examination</dt><dd>SSC JE Paper 2</dd></div>
-            <div><dt>Stream</dt><dd>${esc(e.branch)}</dd></div>
+            <div><dt>Stream</dt><dd>${esc(brLabel(e.branch))}</dd></div>
             <div><dt>Category</dt><dd>${esc(catLabel(e.category))}</dd></div>
             <div><dt>Exam date</dt><dd>${esc(fmtDate(e.examDate, true))}</dd></div>
             <div><dt>Exam shift</dt><dd>${esc(shiftLabel)}</dd></div>
@@ -209,7 +230,7 @@
     const again = () => {
       $('resultView').classList.add('hide'); $('formView').classList.remove('hide');
       if (!DEMO) history.replaceState(null, '', location.pathname + '#predictor');
-      $('url').value = '';
+      $('url').value = ''; fileHtml = null; if ($('file')) $('file').value = ''; if ($('drop')) $('drop').classList.remove('has');
       $('predictor').scrollIntoView({ block: 'start' });
     };
     $('again').addEventListener('click', again);
@@ -224,7 +245,7 @@
   const FALLBACK = () => {
     const X = RankEngine.EXAM;
     return { examTitle: 'SSC JE 2026 Paper 2', branches: X.branches, categories: X.categories, categoryLabels: X.categoryLabels,
-      horizontals: X.horizontals, horizontalLabels: X.horizontalLabels, shifts: X.shifts,
+      horizontals: X.horizontals, horizontalLabels: X.horizontalLabels, branchLabels: X.branchLabels, shifts: X.shifts, acceptUploads: false,
       shiftStarts: { 1: '09:00', 2: '12:30', 3: '16:00' }, marking: X.marking };
   };
 

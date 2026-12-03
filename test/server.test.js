@@ -38,7 +38,7 @@ async function suite(label, storeOpts) {
   ok('landing page served, visits counted, Vercel rewrite path understood');
 
   const cfg = (await j('/api/config')).body;
-  assert.deepEqual(cfg.branches, ['Civil', 'Electrical', 'Mechanical']);
+  assert.deepEqual(cfg.branches, ['Civil', 'Electrical', 'Mechanical', 'ECE', 'CS/IT']);
   assert.deepEqual(cfg.categories, ['General', 'EWS', 'OBC', 'SC', 'ST']);
   ok('config');
 
@@ -202,6 +202,86 @@ async function suite(label, storeOpts) {
   const er = (await j('/api/result/' + students.find(x => x.branch === 'Electrical').token)).body;
   assert.equal(er.projection, null);
   ok('admin totals and expected cut-offs: projected rank range and qualifying status');
+
+  // ---------- SSC 2026 cbexams sheets ----------
+  const { makeCbexams } = require('./make-cbexams');
+  const cbUrl = n => 'https://sscexams.cbexams.com/JEPaper22026xyzchallengeDec21/ViewCandResponse.aspx?enckey=K' + n;
+  const cbStudents = [];
+  for (let i = 0; i < 40; i++) {
+    const branch = ['ECE', 'CS/IT'][i % 2];
+    const f = makeCbexams({ seed: 900 + i, branch, roll: String(426100000000 + i), name: 'CB STUDENT ' + i, date: '21 Dec 2026', time: ['09:00 AM (Shift-1)', '05:00 PM (Shift-3)'][i % 2 === 0 ? 0 : 1], variant: ['inlineNamed', 'cssClasses', 'bgcolorHex', 'externalCss', 'nestedRgb'][i % 5], pAttempt: 0.6 + (i % 4) / 10, pRight: 0.4 + (i % 5) / 10 });
+    sheets.set(cbUrl(i), f.html);
+    const res = await post('/api/predict', { category: E.EXAM.categories[i % 5], horizontal: 'None', branch: i % 4 === 0 ? branch : '', url: cbUrl(i), contact: '97' + String(10000000 + i), consent: true });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.exam.branch, branch); assert.equal(res.body.performance.total.marks, f.expected.marks);
+    assert.equal(res.body.exam.examDate, '2026-12-21'); assert.equal(res.body.exam.shift, i % 2 === 0 ? 1 : 3);
+    cbStudents.push({ branch, marks: f.expected.marks, token: res.body.token });
+  }
+  const ece = cbStudents.filter(x => x.branch === 'ECE');
+  const r1 = (await j('/api/result/' + ece[3].token)).body;
+  assert.equal(r1.ranks.overall.of, ece.length);
+  assert.equal(r1.ranks.overall.rank, ece.filter(x => x.marks > ece[3].marks).length + 1);
+  ok('SSC 2026 (cbexams) sheets: ECE and CS/IT scored exactly and ranked within their stream');
+
+  sheets.set(cbUrl('p1'), makeCbexams({ paper1: true, branch: 'CS/IT', roll: '426199999990' }).html);
+  r = await post('/api/predict', { ...base0, branch: '', url: cbUrl('p1') }); assert.equal(r.body.error, 'WRONG_PAPER');
+  sheets.set(cbUrl('ph'), makeCbexams({ branch: 'Physics', roll: '426199999991' }).html);
+  r = await post('/api/predict', { ...base0, branch: '', url: cbUrl('ph') }); assert.equal(r.body.error, 'UNSUPPORTED_STREAM'); assert.ok(r.body.message.includes('Physics'));
+  sheets.set(cbUrl('nm'), makeCbexams({ variant: 'externalCss', roll: '426199999992' }).html.replace(/<div class="legend">[\s\S]*?<\/div>/, ''));
+  r = await post('/api/predict', { ...base0, branch: '', url: cbUrl('nm') }); assert.equal(r.body.error, 'UNREADABLE');
+  sheets.set(cbUrl('mm'), makeCbexams({ branch: 'CS/IT', roll: '426199999993' }).html);
+  r = await post('/api/predict', { ...base0, branch: 'ECE', url: cbUrl('mm') }); assert.equal(r.body.error, 'BRANCH_MISMATCH'); assert.ok(r.body.message.includes('CS/IT'));
+  ok('Paper 1 sheet, Physics stream, unreadable colours and wrong stream give clear messages');
+
+  // backup upload: refused while off, accepted once the admin switches it on
+  const up = makeCbexams({ seed: 4242, branch: 'CS/IT', roll: '426188888888' });
+  r = await post('/api/predict', { ...base0, branch: '', html: up.html }); assert.equal(r.body.error, 'BAD_URL');
+  assert.equal((await j('/api/config')).body.acceptUploads, false);
+  await aj('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acceptUploads: true }) });
+  assert.equal((await j('/api/config')).body.acceptUploads, true);
+  r = await post('/api/predict', { ...base0, branch: '', html: up.html }); assert.equal(r.status, 200); assert.equal(r.body.performance.total.marks, up.expected.marks);
+  await aj('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acceptUploads: false }) });
+  ok('saved-page upload backup only works when the admin switches it on');
+
+  // answer-key correction by option number for a cbexams question
+  const qsCb = (await aj('/api/admin/questions?branch=CS%2FIT&date=2026-12-21&shift=3')).body.questions;
+  assert.ok(qsCb.length === 100 && qsCb[0].qid.startsWith('cbx|CSIT|2026-12-21|3|') && qsCb[0].no === 1);
+  const before2 = (await j('/api/result/' + cbStudents[1].token)).body.performance.total.marks;
+  r = await aj('/api/admin/overrides', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qid: qsCb[0].qid, type: 'bonus' }) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const after2 = (await j('/api/result/' + cbStudents[1].token)).body.performance.total.marks;
+  assert.ok(after2 >= before2);
+  r = await aj('/api/admin/overrides', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qid: qsCb[1].qid, type: 'key', optionIds: '2' }) });
+  assert.deepEqual(r.body.overrides[qsCb[1].qid].optionIds, ['#2']);
+  r = await aj('/api/admin/overrides', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qid: qsCb[1].qid, type: 'key', optionIds: '7' }) });
+  assert.equal(r.status, 400);
+  for (const qq of [qsCb[0].qid, qsCb[1].qid]) { r = await aj('/api/admin/overrides/' + encodeURIComponent(qq), { method: 'DELETE' }); assert.equal(r.status, 200); }
+  assert.equal((await j('/api/result/' + cbStudents[1].token)).body.performance.total.marks, before2);
+  ok('answer-key corrections by stream/date/shift/question number re-score cbexams sheets');
+
+  // multi-part fetching with a session cookie (simulated SSC server)
+  const realFetch = global.fetch;
+  const p1sheet = makeCbexams({ paper1: true, branch: 'Civil' }).html;
+  const cut = (h, from, to) => { const a = h.indexOf(from), b = to ? h.indexOf(to) : h.length; return h.slice(0, h.indexOf('<div class="card">')) + h.slice(a, b); };
+  const pagesHtml = {
+    'ViewCandResponse.aspx': cut(p1sheet, '<div class="part-head"><h3 style="text-align:center">PART-A', '<div class="part-head"><h3 style="text-align:center">PART-B'),
+    'ViewCandResponse2.aspx': cut(p1sheet, '<div class="part-head"><h3 style="text-align:center">PART-B', '<div class="part-head"><h3 style="text-align:center">PART-C'),
+    'ViewCandResponse3.aspx': cut(p1sheet, '<div class="part-head"><h3 style="text-align:center">PART-C', null)
+  };
+  const seenCookies = [];
+  global.fetch = async (url, o) => {
+    const u = new URL(url); const name = u.pathname.split('/').pop();
+    seenCookies.push(o.headers.Cookie || '');
+    const body = pagesHtml[name];
+    return new Response(body || 'nf', { status: body ? 200 : 404, headers: { 'Content-Type': 'text/html', 'Set-Cookie': 'ASP.NET_SessionId=abc123; path=/; HttpOnly' } });
+  };
+  try {
+    const whole = await defaultFetchSheet('https://sscexams.cbexams.com/JE1/ViewCandResponse2.aspx?EncKey=TESTKEY');
+    const parsed = E.parseResponseSheet(whole);
+    assert.equal(parsed.questions.length, 200); assert.equal(parsed.sections.length, 3);
+    assert.ok(seenCookies.slice(1).every(c => c.includes('ASP.NET_SessionId=abc123')));
+  } finally { global.fetch = realFetch; }
+  ok('cbexams sheet split over part pages is fetched whole, keeping the session cookie');
 
   // SSRF guard
   await assert.rejects(defaultFetchSheet('http://127.0.0.1:1/x'));
