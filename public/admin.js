@@ -3,8 +3,8 @@
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fmt = n => n == null ? '–' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-  const CAT_COL = { General: '#0b5d63', EWS: '#8a9a1f', OBC: '#c2410c', SC: '#6d4bc1', ST: '#b07d0a' };
-  const BR_COL = { Civil: '#0b5d63', Electrical: '#c2410c', Mechanical: '#6d4bc1', ECE: '#b07d0a', 'CS/IT': '#2f6fb3' };
+  const CAT_COL = { General: '#0B57D0', EWS: '#8a9a1f', OBC: '#c2410c', SC: '#6d4bc1', ST: '#b07d0a' };
+  const BR_COL = { Civil: '#0B57D0', Electrical: '#c2410c', Mechanical: '#6d4bc1', ECE: '#b07d0a', 'CS/IT': '#2f6fb3' };
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const fmtDate = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] : (iso || '–'); };
   const fmtTs = ms => { const d = new Date(ms); return d.getDate() + ' ' + MONTHS[d.getMonth()] + ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -38,7 +38,7 @@
   for (const b of E.branches) { opt($('ovBranch'), b, brL(b)); opt($('sBranch'), b, brL(b)); opt($('qBranch'), b, brL(b)); }
   for (const c of E.categories) opt($('sCat'), c, E.categoryLabels[c]);
   for (const h of E.horizontals) opt($('sHor'), h, E.horizontalLabels[h]);
-  const HOR_COL = { None: '#9aa5a8', OH: '#0b5d63', HH: '#c2410c', VH: '#6d4bc1', ExS: '#b07d0a' };
+  const HOR_COL = { None: '#9aa5a8', OH: '#0B57D0', HH: '#c2410c', VH: '#6d4bc1', ExS: '#b07d0a' };
   const catL = c => E.categoryLabels[c] || c, horL = h => E.horizontalLabels[h] || h;
 
   // ---------- auth & tabs ----------
