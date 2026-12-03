@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rank Predictor Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text&display=swap">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<style>
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px);background:var(--band)}
+.tabs button{background:none;border:0;color:var(--band-ink);opacity:.75;font-weight:600;padding:12px 14px;min-height:46px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{opacity:1;border-bottom-color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi{border:1px solid var(--rule);border-radius:12px;padding:16px}
+.kpi b{font:400 clamp(30px,4vw,40px)/1.1 var(--serif);display:block}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi .t{font-weight:600;color:var(--ink);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.bars{display:grid;gap:8px}
+.br{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.br .track{height:22px;background:var(--soft);border-radius:4px;overflow:hidden;display:flex}
+.br .track i{display:block;height:100%}
+.br .num{text-align:right;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin:8px 0 12px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.filters .f{min-width:140px;flex:1}
+.filters input,.filters select{min-height:42px}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--soft);white-space:nowrap}
+.pill.warn{background:color-mix(in srgb,var(--warn) 18%,var(--bg));color:var(--warn)}
+.pill.ok{background:color-mix(in srgb,var(--good) 15%,var(--bg));color:var(--good)}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.row-actions button{min-height:34px;padding:0 10px;font-size:13px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--teal);font-weight:600;cursor:pointer}
+.datebox{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.datebox label{font-weight:500;display:flex;gap:6px;align-items:center;min-height:36px}
+.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;font-size:14px}
+.login{max-width:420px;margin:48px auto}
+td small{color:var(--mute)}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}}
+@media(max-width:600px){.br{grid-template-columns:6em minmax(0,1fr) 4.5em}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <a class="mark" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 22v-6M14 22v-10M19 22v-4M24 22V9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Rank Predictor admin</a>
+    <span class="tag"><span id="adminTitle">SSC JE Paper 2</span> <button class="btn small ghost hide" id="logout" type="button" style="color:#fff;border-color:rgba(255,255,255,.4);margin-left:10px">Log out</button></span>
+  </div>
+  <nav class="tabs hide" id="tabs" role="tablist">
+    <button role="tab" data-t="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-t="students" aria-selected="false">Students &amp; contacts</button>
+    <button role="tab" data-t="key" aria-selected="false">Answer key</button>
+    <button role="tab" data-t="settings" aria-selected="false">Settings</button>
+  </nav>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <section id="login" class="login card hide">
+      <h2>Admin login</h2>
+      <form id="loginForm" style="margin-top:16px" novalidate>
+        <div class="f"><label for="pw">Password</label><input type="password" id="pw" autocomplete="current-password"></div>
+        <div class="err hide" id="loginErr" role="alert"></div>
+        <button class="btn wide" type="submit">Log in</button>
+      </form>
+    </section>
+
+    <section id="overview" class="hide" role="tabpanel">
+      <div class="filters">
+        <div class="f"><label for="ovBranch">Branch (for category, shift and rank sections)</label><select id="ovBranch"><option value="">All branches</option></select></div>
+        <button class="btn small ghost" id="refresh" type="button">Refresh</button>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="cols sec">
+        <div><h2 style="margin-bottom:12px">Branch-wise participation</h2><div class="bars" id="byBranch"></div></div>
+        <div><h2 style="margin-bottom:12px">Category-wise participation</h2><div class="bars" id="byCategory"></div>
+          <h2 style="margin:22px 0 12px">Horizontal reservation</h2><div class="bars" id="byHorizontal"></div></div>
+      </div>
+      <div class="sec"><h2>Exam date &amp; shift-wise participation</h2><div class="scroll"><table id="byShift"></table></div></div>
+      <div class="sec"><h2>Rank distribution <em id="distFor"></em></h2>
+        <p class="fine" style="margin-top:0">Students in each 15-mark band, split by category. Overall rank of a band = students above it + 1.</p>
+        <div class="legend" id="legend"></div><div class="bars" id="dist"></div></div>
+      <div class="sec"><h2>Rank at marks <em>overall and category rank for a score</em></h2><div class="scroll"><table id="rankAt"></table></div></div>
+      <div class="sec"><h2>Top rankers</h2><div class="scroll"><table class="stack" id="top"></table></div></div>
+      <div class="cols sec">
+        <div><h2 style="margin-bottom:12px">Daily activity (IST)</h2><div class="scroll"><table id="daily"></table></div></div>
+        <div><h2 style="margin-bottom:12px">Failed uploads by reason</h2><div class="scroll"><table id="errors"></table></div></div>
+      </div>
+    </section>
+
+    <section id="students" class="hide" role="tabpanel">
+      <div class="filters">
+        <div class="f" style="flex:2"><label for="sq">Search name, roll no. or phone</label><input type="text" id="sq"></div>
+        <div class="f"><label for="sBranch">Branch</label><select id="sBranch"><option value="">All</option></select></div>
+        <div class="f"><label for="sCat">Category</label><select id="sCat"><option value="">All</option></select></div>
+        <div class="f"><label for="sHor">Horizontal</label><select id="sHor"><option value="">All</option></select></div>
+        <div class="f"><label for="sDate">Exam date</label><input type="date" id="sDate"></div>
+        <div class="f"><label for="sShift">Shift</label><select id="sShift"><option value="">All</option><option>1</option><option>2</option><option>3</option></select></div>
+        <div class="f"><label for="sSort">Sort</label><select id="sSort"><option value="rank">Branch, rank</option><option value="recent">Most recent</option></select></div>
+        <a class="btn small" id="csv" href="api/admin/export.csv">Export CSV</a>
+      </div>
+      <div class="scroll"><table class="stack" id="subs"></table></div>
+      <div class="pager"><span id="pinfo"></span><button class="btn small ghost" id="prev" type="button">Previous</button><button class="btn small ghost" id="next" type="button">Next</button></div>
+    </section>
+
+    <section id="key" class="hide" role="tabpanel">
+      <p style="margin-top:0;max-width:75ch">Marks use the answer key printed on each student's response sheet. When SSC's final key differs, or a question is cancelled, add a correction here by Question ID. Every stored result is re-scored at once and ranks update.</p>
+      <div class="card" style="box-shadow:none">
+        <h3>Add or change a correction</h3>
+        <form id="ovForm" class="filters" style="margin:12px 0 0" novalidate>
+          <div class="f"><label for="oQid">Question ID</label><input type="text" id="oQid" inputmode="numeric"></div>
+          <div class="f" style="flex:1.6"><label for="oType">Action</label><select id="oType"><option value="key">Set correct Option ID(s)</option><option value="bonus">Bonus: marks to everyone</option><option value="drop">Drop: no marks to anyone</option></select></div>
+          <div class="f" style="flex:2"><label for="oIds">Correct Option ID(s), comma separated</label><input type="text" id="oIds" inputmode="numeric"></div>
+          <div class="f" style="flex:2"><label for="oNote">Note (optional)</label><input type="text" id="oNote" maxlength="200"></div>
+          <button class="btn small" type="submit">Save &amp; re-score</button>
+        </form>
+        <div class="err hide" id="ovErr" role="alert"></div>
+        <div class="scroll" style="margin-top:14px"><table class="stack" id="ovList"></table></div>
+      </div>
+      <div class="sec"><h2>Question-wise statistics</h2>
+        <div class="filters">
+          <div class="f"><label for="qBranch">Branch</label><select id="qBranch"></select></div>
+          <div class="f"><label for="qDate">Exam date</label><input type="date" id="qDate"></div>
+          <div class="f"><label for="qShift">Shift</label><select id="qShift"><option value="">All</option><option>1</option><option>2</option><option>3</option></select></div>
+          <div class="f"><label for="qSort">Sort</label><select id="qSort"><option value="no">Date, shift, Q. no.</option><option value="low">Lowest right % first</option></select></div>
+          <button class="btn small ghost" id="qLoad" type="button">Load</button>
+        </div>
+        <p class="fine" style="margin-top:0">A low right % with one option chosen by most students often means the sheet key is wrong. Click "Use most chosen" to fill the form, check against SSC's key, then save.</p>
+        <div class="scroll"><table class="stack" id="qs"></table></div>
+      </div>
+    </section>
+
+    <section id="settings" class="hide" role="tabpanel">
+      <form id="setForm" novalidate>
+        <div class="card" style="box-shadow:none">
+          <h3>Exam</h3>
+          <div class="filters" style="margin-top:12px">
+            <div class="f" style="flex:2"><label for="stTitle">Title shown to students</label><input type="text" id="stTitle" maxlength="80"></div>
+            <div class="f"><label for="stCorrect">Marks for correct</label><input type="number" id="stCorrect" step="0.25"></div>
+            <div class="f"><label for="stWrong">Marks deducted for wrong</label><input type="number" id="stWrong" step="0.25" min="0"></div>
+          </div>
+        </div>
+        <div class="card sec" style="box-shadow:none">
+          <h3>Predicted merit rank and cut-offs</h3>
+          <p class="fine">Total candidates appearing in Paper II per stream turns each student's rank into a predicted rank range. Enter the numbers from SSC's Paper I result (for reference, JE 2025 shortlisted 11,593 Civil and 4,014 Electrical + Mechanical). Leave blank to show only the rank among students who checked.</p>
+          <div class="filters" id="totals"></div>
+          <p class="fine" style="margin-top:14px">Expected cut-off (out of 300) for "Likely qualifying". Blank cells fall back to SSC's minimum qualifying marks (UR 30%, OBC/EWS 25%, others 20%).</p>
+          <div class="scroll"><table id="cutoffs"></table></div>
+<h3 class="sec" style="margin-top:22px">Shift start times</h3>
+          <p class="fine">Used to read the shift from the exam time on each response sheet.</p>
+          <div class="filters">
+            <div class="f"><label for="ss1">Shift 1</label><input type="time" id="ss1"></div>
+            <div class="f"><label for="ss2">Shift 2</label><input type="time" id="ss2"></div>
+            <div class="f"><label for="ss3">Shift 3</label><input type="time" id="ss3"></div>
+          </div>
+        </div>
+        <div class="actions"><button class="btn" type="submit">Save settings</button><span id="setMsg" class="fine" role="status"></span></div>
+      </form>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="engine.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

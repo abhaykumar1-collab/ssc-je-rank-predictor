@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSC JE Paper 2 Rank Predictor</title>
+<meta name="description" content="Paste your SSC JE Paper 2 response sheet URL to get your marks, cut-off status and predicted rank. No sign-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text&display=swap">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <a class="mark" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 22v-6M14 22v-10M19 22v-4M24 22V9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>JE Rank Predictor<small id="examTag">SSC JE 2026 · Paper II</small></span></a>
+    <nav class="nav" aria-label="Sections"><a href="#predictor">Predictor</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
+  </div>
+  <div class="hero" id="top">
+    <div class="hero-in">
+      <div class="hero-copy">
+        <span class="live"><i></i>Live · <span id="liveTag">SSC JE 2026 (Paper II)</span></span>
+        <h1>SSC JE Paper 2 Rank Predictor</h1>
+        <p>Paste your response sheet URL to get your marks, cut-off status and predicted rank in under a minute. No sign-up needed.</p>
+        <div class="cta"><a class="btn light" href="#predictor">Predict my rank →</a><a class="btn outline" href="#how">How it works</a></div>
+      </div>
+      <figure class="sample" aria-label="Sample scorecard">
+        <figcaption><span>Sample scorecard</span><span class="chip">Civil · Paper II</span></figcaption>
+        <div class="s-score"><b>218</b><span>/ 300</span></div>
+        <div class="s-row"><div><b class="good">78</b><span>Correct</span></div><div><b class="bad">16</b><span>Wrong</span></div><div><b>6</b><span>Skipped</span></div></div>
+        <div class="s-rank"><span>Predicted rank</span><b>420 – 680</b></div>
+        <div class="s-ok">✓ Likely qualifying</div>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="band" id="predictor">
+    <div class="narrow" id="formView">
+      <div class="card">
+        <div class="card-head"><h2>Calculate your score</h2><span class="chip soft">Takes &lt; 1 minute</span></div>
+        <p class="hint" style="margin:6px 0 20px">Fill in your details and paste the answer-key URL. Fields marked <span class="req">*</span> are required.</p>
+        <form id="f" novalidate>
+          <div class="grid">
+            <div class="f full" id="urlBox">
+              <label for="url">Answer Key URL <span class="req">*</span></label>
+              <div class="inrow">
+                <input type="url" id="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://ssc.digialm.com/…">
+                <button type="button" id="paste">Paste</button>
+              </div>
+              <span class="hint">Open your response sheet on the SSC candidate portal and copy the page URL.</span>
+            </div>
+            <div class="f">
+              <label for="contact">Phone <span class="req">*</span></label>
+              <input type="tel" id="contact" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="10-digit mobile number">
+            </div>
+            <div class="f">
+              <label for="category">Category <span class="req">*</span></label>
+              <select id="category"><option value="">Select category</option></select>
+            </div>
+            <div class="f">
+              <label for="branch">Engineering Stream</label>
+              <select id="branch"><option value="">Auto-detect from answer key</option></select>
+            </div>
+            <div class="f">
+              <label for="horizontal">Horizontal Reservation</label>
+              <select id="horizontal"></select>
+            </div>
+          </div>
+          <label class="consent"><input type="checkbox" id="consent"> <span>I agree to share my answer-key URL and form data for score calculation and rank prediction.</span></label>
+          <div id="err" class="err hide" role="alert"></div>
+          <button class="btn wide" id="go" type="submit">Calculate my rank</button>
+          <div class="steps hide" id="steps" aria-live="polite"><span>Reading response sheet</span><span>Checking answers</span><span>Finding your rank</span></div>
+        </form>
+      </div>
+    </div>
+    <div class="wrap hide" id="resultView" aria-live="polite"></div>
+  </section>
+
+  <section class="band alt" id="how">
+    <div class="wrap">
+      <h2 class="big-h">How it works</h2>
+      <p class="lede">No sign-up. No waiting. Three steps.</p>
+      <ol class="how">
+        <li><b>01</b><h3>Open your response sheet</h3><p>Log in to the SSC candidate portal from the Paper II answer key notice and open your official response sheet.</p></li>
+        <li><b>02</b><h3>Copy the URL</h3><p>Copy the full page address from your browser. It starts with ssc.digialm.com.</p></li>
+        <li><b>03</b><h3>See your rank</h3><p>We read all 100 questions, apply the +3 / −1 marking scheme and show your rank and cut-off status.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band" id="faq">
+    <div class="narrow">
+      <h2 class="big-h">FAQ</h2>
+      <div class="faq">
+        <details><summary>What is the marking scheme?</summary><p>Paper II has 100 questions for 300 marks: +3 for a correct answer, −1 for a wrong answer and 0 for a skipped question. If SSC awards a bonus for a question, every candidate gets full marks for it. Questions you marked for review after answering are counted, as SSC counts them.</p></details>
+        <details><summary>How is my rank predicted?</summary><p>Your marks are compared with every student of your stream who has checked here, which gives your overall, category, shift and horizontal reservation ranks. The predicted merit rank range scales your position to the total number of Paper II candidates in your stream. Ranks update as more students check, so open your result link again later.</p></details>
+        <details><summary>What does "Likely qualifying" mean?</summary><p>Your marks are compared with the expected cut-off for your category and stream. Until an expected cut-off is published, they are compared with SSC's minimum qualifying marks: 30% for UR, 25% for OBC and EWS, and 20% for all other categories.</p></details>
+        <details><summary>Are Paper I marks counted?</summary><p>No. For SSC JE 2026, Paper I is qualifying only and the final merit list is made on Paper II marks, so the prediction uses Paper II alone.</p></details>
+        <details><summary>Which streams are supported?</summary><p>Civil, Electrical and Mechanical. Your stream, exam date and shift are read from your response sheet automatically.</p></details>
+        <details><summary>What happens to my data?</summary><p>Your response sheet link is read only to calculate your marks. Your marks, category and stream are used, without your name, to calculate other students' ranks.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap foot"><span><b>JE Rank Predictor</b> · SSC JE Paper II</span><nav><a href="#faq">FAQ</a><a href="#how">How it works</a><a href="#predictor">Predict my rank</a></nav></div>
+  <div class="wrap fine">Unofficial rank predictor. Marks use the answer key shown on your SSC response sheet; ranks are estimates. Final marks and ranks are published by the Staff Selection Commission.</div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

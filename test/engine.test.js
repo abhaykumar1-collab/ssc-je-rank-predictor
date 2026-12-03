@@ -1,0 +1,88 @@
+'use strict';
+const assert = require('assert');
+const E = require('../lib/engine');
+const { makeSheet } = require('./make-fixture');
+
+let n = 0;
+function t(name, fn) { fn(); n++; console.log('ok -', name); }
+
+t('parses header, sections and all 100 questions', () => {
+  const { html } = makeSheet({ seed: 3, branch: 'Electrical', roll: '2209999999', name: 'A B', date: '22/12/2026', time: '1:00 PM - 3:00 PM' });
+  const p = E.parseResponseSheet(html);
+  assert.equal(p.questions.length, 100);
+  assert.equal(p.header.roll, '2209999999');
+  assert.equal(p.header.name, 'A B');
+  assert.equal(p.header.examDateISO, '2026-12-22');
+  assert.equal(p.header.branch, 'Electrical');
+  assert.equal(p.sections.length, 1);
+  assert.equal(p.sections[0].label, 'General Engineering (Electrical)');
+  assert.deepEqual(p.warnings, []);
+  assert.ok(p.questions.every(q => q.correct.length === 1 && q.optIds.length === 4));
+});
+
+t('scores +3/-1 exactly as expected across many sheets', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const branch = E.EXAM.branches[seed % 3];
+    const f = makeSheet({ seed, branch, pAttempt: (seed % 10) / 10 + 0.05, pRight: (seed % 7) / 7 });
+    const p = E.parseResponseSheet(f.html);
+    const s = E.score(E.compactResponses(p), p.sections.map(x => x.label), {}, E.EXAM.marking);
+    assert.equal(s.total.attempted, f.expected.attempted, 'attempted seed ' + seed);
+    assert.equal(s.total.right, f.expected.right, 'right seed ' + seed);
+    assert.equal(s.total.wrong, f.expected.wrong, 'wrong seed ' + seed);
+    assert.equal(s.total.marks, f.expected.marks, 'marks seed ' + seed);
+    assert.equal(s.total.total, 100);
+    assert.equal(s.total.unattempted, 100 - f.expected.attempted);
+  }
+});
+
+t('answer-key overrides: drop, bonus, changed key', () => {
+  const f = makeSheet({ seed: 11, pAttempt: 1, pRight: 1 });
+  const p = E.parseResponseSheet(f.html);
+  const c = E.compactResponses(p);
+  const labels = p.sections.map(x => x.label);
+  const base = E.score(c, labels, {}).total;
+  assert.equal(base.marks, 300);
+  const q1 = p.questions[0], q2 = p.questions[1], q3 = p.questions[2];
+  const wrongOpt = q3.optIds[(q3.correct[0]) % 4];
+  const s = E.score(c, labels, {
+    [q1.qid]: { type: 'drop' },
+    [q2.qid]: { type: 'bonus' },
+    [q3.qid]: { type: 'key', optionIds: [wrongOpt] }
+  }).total;
+  // q1 dropped (-3), q2 bonus (unchanged +3), q3 now wrong (-3 -1)
+  assert.equal(s.marks, 300 - 3 - 4);
+  assert.equal(s.dropped, 1); assert.equal(s.bonus, 1); assert.equal(s.wrong, 1);
+});
+
+t('sheet without key is flagged, not scored as wrong', () => {
+  const f = makeSheet({ seed: 5, withKey: false });
+  const p = E.parseResponseSheet(f.html);
+  assert.ok(p.warnings.includes('NO_ANSWER_KEY'));
+  const s = E.score(E.compactResponses(p), p.sections.map(x => x.label), {}).total;
+  assert.equal(s.marks, 0);
+  assert.equal(s.noKey, f.expected.attempted);
+});
+
+t('marked-for-review answers count as attempted', () => {
+  const f = makeSheet({ seed: 8, pAttempt: 1, mfr: true });
+  assert.ok(f.html.includes('Answered and Marked For Review'));
+  const p = E.parseResponseSheet(f.html);
+  assert.equal(p.questions.filter(q => q.chosen != null).length, 100);
+});
+
+t('helpers: contact, url, dates, shift', () => {
+  assert.equal(E.validateContact('+91 98765-43210'), '9876543210');
+  assert.equal(E.validateContact('09876543210'), '9876543210');
+  assert.equal(E.validateContact('1234567890'), null);
+  assert.ok(E.isResponseUrl('https://ssc.digialm.com//per/g27/pub/32874/touchstone/AssessmentQPHTMLMode1/x.html'));
+  assert.ok(E.isResponseUrl('https://cdn3.digialm.com/per/g28/pub/2083/x.html'));
+  assert.ok(!E.isResponseUrl('https://evil.com/digialm.com'));
+  assert.ok(!E.isResponseUrl('https://digialm.com.evil.com/x'));
+  assert.equal(E.normDate('04 Nov 2026'), '2026-11-04');
+  const starts = { 1: '09:00', 2: '12:30', 3: '16:00' };
+  assert.equal(E.shiftFromTime('9:00 AM - 11:00 AM', starts), 1);
+  assert.equal(E.shiftFromTime('01:00 PM - 03:00 PM', starts), 2);
+  assert.equal(E.shiftFromTime('4:00 PM - 6:00 PM', starts), 3);
+});
+
+console.log(n + ' engine tests passed');
